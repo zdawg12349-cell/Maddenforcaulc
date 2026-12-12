@@ -26,7 +26,8 @@ extern GameStats last_stats;
 extern int last_teams[2], last_score[2];
 
 void init();
-void frame(float dt);            // one rendered frame (input already polled)
+void frame(float dt, float measured_s = -1.0f);  // one rendered frame (input already polled);
+                                 // measured_s: unclamped frame time for the FPS counter
 void go(int s);                  // switch screen on the next frame
 League& play_league();           // the default league used by PLAY NOW / TEAMS
 void start_game(const MatchSetup& s, int kind, int fr_game, bool playoff_game);

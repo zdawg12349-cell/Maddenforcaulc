@@ -11,8 +11,14 @@
 #   make test-arm   optional: the unit tests on an emulated ARM926 CPU (needs qemu-arm and the
 #                   arm-linux-gnueabi cross compiler; checks ARM char/int/float behaviour)
 #   make tour-arm   optional: the end-to-end tour on the emulated ARM926 (slow, ~5 minutes)
+#   make assets     regenerates src/teams/teams_data.inc and src/platform/font_data.inc from
+#                   assets/ (python3 tools/asset_converter.py build); run after editing assets
+#   make check-assets  validates assets/ and fails if a generated file is out of date
 #   make zip        source archive -> dist/RetroGridiron32-src.zip
-#   make clean     removes build/ output and dist/RetroGridiron32.tns
+#   make clean      removes build/ output and dist/RetroGridiron32.tns
+#
+# The generated .inc files are committed, so building the game never needs Python;
+# only 'make assets', 'make check-assets' and the converter's tests in 'make test' do.
 #
 # The Ndless SDK is expected in /opt/ndless/ndless-sdk; override with
 #   make NDLESS_SDK=/path/to/ndless-sdk
@@ -54,7 +60,10 @@ HOST_DIR   := build/host-sdl
 endif
 HOST_OBJS  := $(patsubst src/%.cpp,$(HOST_DIR)/obj/%.o,$(LIB_SRCS))
 
-.PHONY: all release debug test host tour bench zip clean check-sdk test-arm tour-arm check-armv5
+PYTHON     ?= python3
+
+.PHONY: all release debug test host tour bench zip clean check-sdk test-arm tour-arm check-armv5 \
+        assets check-assets test-tools
 
 all: release
 
@@ -118,7 +127,21 @@ test: $(TESTS)
 	@fail=0; for t in $(TESTS); do \
 	  (cd build/tests && ./$$(basename $$t)) || fail=1; \
 	done; \
+	if command -v $(PYTHON) >/dev/null 2>&1; then \
+	  $(PYTHON) tests/asset_converter_tests.py || fail=1; \
+	  $(PYTHON) tools/asset_converter.py check >/dev/null || { echo "generated asset files are stale: run make assets"; fail=1; }; \
+	else echo "($(PYTHON) not found: skipped the asset converter tests)"; fi; \
 	if [ $$fail -ne 0 ]; then echo "SOME TESTS FAILED"; exit 1; else echo "ALL TEST SUITES PASSED"; fi
+
+# ---------------------------------------------------------------- assets
+assets:
+	$(PYTHON) tools/asset_converter.py build
+
+check-assets:
+	$(PYTHON) tools/asset_converter.py check
+
+test-tools:
+	$(PYTHON) tests/asset_converter_tests.py
 
 build/tools/tour: tools/tour.cpp $(patsubst src/%.cpp,build/host/obj/%.o,$(LIB_SRCS))
 	@mkdir -p build/tools

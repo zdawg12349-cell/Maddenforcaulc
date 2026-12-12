@@ -66,11 +66,11 @@ int main(int argc, char** argv) {
     while (!app::quit && !plat::quit_requested()) {
         input::poll();
         uint32_t now = plat::micros();
-        float dt = (now - last) / 1000000.0f;
+        float measured = (now - last) / 1000000.0f;
         last = now;
-        dt = rg_clamp(dt, 0.001f, 0.25f);
+        float dt = rg_clamp(measured, 0.001f, 0.25f);   // the simulation's safe range
         ui::begin_frame(dt);
-        app::frame(dt);
+        app::frame(dt, measured);
         plat::present(gfx::fb);
         frames++;
         if (max_frames >= 0 && frames >= max_frames) break;

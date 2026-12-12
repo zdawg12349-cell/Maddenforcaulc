@@ -1,0 +1,62 @@
+{
+  "_comment": [
+    "RETRO GRIDIRON 32 league definition. All names, colours and emblems are original.",
+    "Run 'make assets' after editing; 'make check-assets' validates this file.",
+    "Teams are grouped 4 per division; their order inside a division is the slot order.",
+    "emblem: diamond | arrow | cross | star (the helmet and midfield logo shape)",
+    "offense: BALANCED | AIR_RAID | WEST_COAST | GROUND_POUND | SPREAD_OPTION | VERTICAL",
+    "defense: BALANCED | BLITZ | COVER2 | MAN_PRESS | 34_HYBRID | BEND",
+    "strength: talent tier from -3 (rebuilding) to 3 (contender)",
+    "white_helmet: true for a white shell with a primary-colour facemask"
+  ],
+  "conferences": [
+    {
+      "name": "LIBERTY",
+      "abbr": "LC"
+    },
+    {
+      "name": "FRONTIER",
+      "abbr": "FC"
+    }
+  ],
+  "divisions": [
+    "NORTH",
+    "EAST",
+    "SOUTH",
+    "WEST"
+  ],
+  "teams": [
+    {"city": "BOSTON", "name": "IRONCLADS", "abbr": "BOS", "conference": "LIBERTY", "division": "NORTH", "primary": "#142256", "secondary": "#B0B8C4", "accent": "#E6E6EC", "emblem": "cross", "offense": "WEST_COAST", "defense": "COVER2", "strength": 2, "white_helmet": false},
+    {"city": "BUFFALO", "name": "BLIZZARD", "abbr": "BUF", "conference": "LIBERTY", "division": "NORTH", "primary": "#4696DC", "secondary": "#F5F5FA", "accent": "#14285A", "emblem": "star", "offense": "GROUND_POUND", "defense": "BEND", "strength": -1, "white_helmet": true},
+    {"city": "PROVIDENCE", "name": "PRIVATEERS", "abbr": "PRV", "conference": "LIBERTY", "division": "NORTH", "primary": "#18181C", "secondary": "#E2B228", "accent": "#E2B228", "emblem": "arrow", "offense": "VERTICAL", "defense": "BLITZ", "strength": -2, "white_helmet": false},
+    {"city": "NEW YORK", "name": "EMPIRE", "abbr": "NYE", "conference": "LIBERTY", "division": "NORTH", "primary": "#5C2896", "secondary": "#C4C8D2", "accent": "#F0F0F0", "emblem": "star", "offense": "AIR_RAID", "defense": "MAN_PRESS", "strength": 1, "white_helmet": false},
+    {"city": "PHILADELPHIA", "name": "FOUNDERS", "abbr": "PHI", "conference": "LIBERTY", "division": "EAST", "primary": "#781A28", "secondary": "#ECDEB4", "accent": "#ECDEB4", "emblem": "diamond", "offense": "BALANCED", "defense": "34_HYBRID", "strength": 1, "white_helmet": false},
+    {"city": "BALTIMORE", "name": "ANCHORS", "abbr": "BAL", "conference": "LIBERTY", "division": "EAST", "primary": "#007A80", "secondary": "#121E46", "accent": "#F0F0F0", "emblem": "cross", "offense": "GROUND_POUND", "defense": "BLITZ", "strength": 0, "white_helmet": false},
+    {"city": "WASHINGTON", "name": "SENTINELS", "abbr": "WAS", "conference": "LIBERTY", "division": "EAST", "primary": "#C41E28", "secondary": "#142050", "accent": "#F0F0F0", "emblem": "arrow", "offense": "WEST_COAST", "defense": "BALANCED", "strength": -1, "white_helmet": true},
+    {"city": "NORFOLK", "name": "NAVIGATORS", "abbr": "NOR", "conference": "LIBERTY", "division": "EAST", "primary": "#107850", "secondary": "#F4CC3C", "accent": "#F0F0F0", "emblem": "diamond", "offense": "SPREAD_OPTION", "defense": "COVER2", "strength": -3, "white_helmet": false},
+    {"city": "MIAMI", "name": "SURGE", "abbr": "MIA", "conference": "LIBERTY", "division": "SOUTH", "primary": "#EC4696", "secondary": "#28C8C8", "accent": "#FAFAFA", "emblem": "arrow", "offense": "AIR_RAID", "defense": "MAN_PRESS", "strength": 2, "white_helmet": true},
+    {"city": "ORLANDO", "name": "COMETS", "abbr": "ORL", "conference": "LIBERTY", "division": "SOUTH", "primary": "#F6781E", "secondary": "#142460", "accent": "#FAFAFA", "emblem": "star", "offense": "SPREAD_OPTION", "defense": "BLITZ", "strength": 0, "white_helmet": false},
+    {"city": "ATLANTA", "name": "ARSENAL", "abbr": "ATL", "conference": "LIBERTY", "division": "SOUTH", "primary": "#AA141E", "secondary": "#161618", "accent": "#C8C8C8", "emblem": "cross", "offense": "VERTICAL", "defense": "34_HYBRID", "strength": 1, "white_helmet": false},
+    {"city": "CHARLOTTE", "name": "COPPERHEADS", "abbr": "CHA", "conference": "LIBERTY", "division": "SOUTH", "primary": "#B86432", "secondary": "#181818", "accent": "#ECC896", "emblem": "arrow", "offense": "BALANCED", "defense": "BEND", "strength": -2, "white_helmet": false},
+    {"city": "CHICAGO", "name": "HAVOC", "abbr": "CHI", "conference": "LIBERTY", "division": "WEST", "primary": "#1A1A1E", "secondary": "#D61E28", "accent": "#D61E28", "emblem": "diamond", "offense": "GROUND_POUND", "defense": "BLITZ", "strength": 3, "white_helmet": false},
+    {"city": "DETROIT", "name": "DYNAMOS", "abbr": "DET", "conference": "LIBERTY", "division": "WEST", "primary": "#0A6EE6", "secondary": "#C4C8D2", "accent": "#141418", "emblem": "arrow", "offense": "AIR_RAID", "defense": "COVER2", "strength": -1, "white_helmet": false},
+    {"city": "PITTSBURGH", "name": "FOUNDRY", "abbr": "PIT", "conference": "LIBERTY", "division": "WEST", "primary": "#5A606A", "secondary": "#F68C14", "accent": "#141418", "emblem": "cross", "offense": "GROUND_POUND", "defense": "34_HYBRID", "strength": 1, "white_helmet": false},
+    {"city": "COLUMBUS", "name": "CANNONS", "abbr": "COL", "conference": "LIBERTY", "division": "WEST", "primary": "#BE101E", "secondary": "#96969C", "accent": "#F0F0F0", "emblem": "diamond", "offense": "WEST_COAST", "defense": "MAN_PRESS", "strength": -2, "white_helmet": true},
+    {"city": "SEATTLE", "name": "SASQUATCH", "abbr": "SEA", "conference": "FRONTIER", "division": "NORTH", "primary": "#1A5A30", "secondary": "#785028", "accent": "#DCD2AA", "emblem": "star", "offense": "SPREAD_OPTION", "defense": "BEND", "strength": 1, "white_helmet": false},
+    {"city": "PORTLAND", "name": "LUMBERJACKS", "abbr": "POR", "conference": "FRONTIER", "division": "NORTH", "primary": "#C81E1E", "secondary": "#181818", "accent": "#F0F0F0", "emblem": "cross", "offense": "GROUND_POUND", "defense": "BALANCED", "strength": -1, "white_helmet": false},
+    {"city": "MINNESOTA", "name": "YETIS", "abbr": "MIN", "conference": "FRONTIER", "division": "NORTH", "primary": "#A0D2F0", "secondary": "#1E3C78", "accent": "#1E3C78", "emblem": "diamond", "offense": "WEST_COAST", "defense": "COVER2", "strength": 0, "white_helmet": true},
+    {"city": "DENVER", "name": "SUMMIT", "abbr": "DEN", "conference": "FRONTIER", "division": "NORTH", "primary": "#502878", "secondary": "#F6A028", "accent": "#F0F0F0", "emblem": "arrow", "offense": "VERTICAL", "defense": "BLITZ", "strength": 2, "white_helmet": false},
+    {"city": "KANSAS CITY", "name": "TWISTERS", "abbr": "KAN", "conference": "FRONTIER", "division": "EAST", "primary": "#FAC414", "secondary": "#1A1A1E", "accent": "#1A1A1E", "emblem": "star", "offense": "AIR_RAID", "defense": "BALANCED", "strength": 3, "white_helmet": false},
+    {"city": "ST LOUIS", "name": "ARCHERS", "abbr": "STL", "conference": "FRONTIER", "division": "EAST", "primary": "#1E46AA", "secondary": "#D21E28", "accent": "#F0F0F0", "emblem": "arrow", "offense": "BALANCED", "defense": "MAN_PRESS", "strength": -1, "white_helmet": false},
+    {"city": "OMAHA", "name": "STAMPEDE", "abbr": "OMA", "conference": "FRONTIER", "division": "EAST", "primary": "#6E4224", "secondary": "#ECBE46", "accent": "#ECBE46", "emblem": "cross", "offense": "GROUND_POUND", "defense": "34_HYBRID", "strength": -3, "white_helmet": false},
+    {"city": "OKLAHOMA", "name": "WRANGLERS", "abbr": "OKL", "conference": "FRONTIER", "division": "EAST", "primary": "#D66014", "secondary": "#FAFAFA", "accent": "#281E1E", "emblem": "diamond", "offense": "SPREAD_OPTION", "defense": "BLITZ", "strength": 0, "white_helmet": true},
+    {"city": "HOUSTON", "name": "ORBITERS", "abbr": "HOU", "conference": "FRONTIER", "division": "SOUTH", "primary": "#141E50", "secondary": "#F66E1E", "accent": "#F0F0F0", "emblem": "star", "offense": "VERTICAL", "defense": "COVER2", "strength": 0, "white_helmet": false},
+    {"city": "SAN ANTONIO", "name": "SIDEWINDERS", "abbr": "SAN", "conference": "FRONTIER", "division": "SOUTH", "primary": "#CEB482", "secondary": "#009696", "accent": "#1E1E1E", "emblem": "arrow", "offense": "SPREAD_OPTION", "defense": "BEND", "strength": -2, "white_helmet": false},
+    {"city": "NEW ORLEANS", "name": "GRIFFINS", "abbr": "NOL", "conference": "FRONTIER", "division": "SOUTH", "primary": "#641E82", "secondary": "#DCB43C", "accent": "#DCB43C", "emblem": "cross", "offense": "WEST_COAST", "defense": "34_HYBRID", "strength": 2, "white_helmet": false},
+    {"city": "MEMPHIS", "name": "MOJO", "abbr": "MEM", "conference": "FRONTIER", "division": "SOUTH", "primary": "#286EC8", "secondary": "#FAD228", "accent": "#14141E", "emblem": "diamond", "offense": "GROUND_POUND", "defense": "MAN_PRESS", "strength": -1, "white_helmet": false},
+    {"city": "LOS ANGELES", "name": "QUAKE", "abbr": "LAX", "conference": "FRONTIER", "division": "WEST", "primary": "#FADC28", "secondary": "#3C1E6E", "accent": "#3C1E6E", "emblem": "arrow", "offense": "AIR_RAID", "defense": "BLITZ", "strength": 1, "white_helmet": true},
+    {"city": "SAN DIEGO", "name": "TIDE", "abbr": "SDG", "conference": "FRONTIER", "division": "WEST", "primary": "#14B4C8", "secondary": "#102450", "accent": "#FAFAFA", "emblem": "diamond", "offense": "WEST_COAST", "defense": "COVER2", "strength": 0, "white_helmet": false},
+    {"city": "LAS VEGAS", "name": "HIGH ROLLERS", "abbr": "LVG", "conference": "FRONTIER", "division": "WEST", "primary": "#141414", "secondary": "#DCB43C", "accent": "#C8C8D2", "emblem": "star", "offense": "VERTICAL", "defense": "BALANCED", "strength": 2, "white_helmet": false},
+    {"city": "PHOENIX", "name": "SCORPIONS", "abbr": "PHX", "conference": "FRONTIER", "division": "WEST", "primary": "#E66428", "secondary": "#5A2878", "accent": "#FAFAFA", "emblem": "cross", "offense": "BALANCED", "defense": "34_HYBRID", "strength": -2, "white_helmet": false}
+  ]
+}

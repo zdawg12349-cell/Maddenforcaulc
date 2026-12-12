@@ -59,10 +59,10 @@ static const ScreenFn k_screens[SC_COUNT] = {
 static float s_dt;
 float frame_dt() { return s_dt; }
 
-void frame(float dt) {
+void frame(float dt, float measured_s) {
     s_dt = dt;
-    // smoothed frame statistics
-    float ms = dt * 1000.0f;
+    // smoothed frame statistics from the real (unclamped) frame time when known
+    float ms = (measured_s >= 0 ? measured_s : dt) * 1000.0f;
     perf.frame_ms = perf.frame_ms * 0.9f + ms * 0.1f;
     perf.fps = perf.frame_ms > 0.01f ? 1000.0f / perf.frame_ms : 0;
     perf.quality = r3d::quality;

@@ -727,7 +727,7 @@ void bench_report(char* out, size_t n) {
     static const char* q[3] = {"LOW", "MEDIUM", "HIGH"};
     for (int i = 0; i < 3 && k < n; i++) {
         const BenchResult& r = s_bench[i];
-        k += (size_t)snprintf(out + k, n - k, "%-6s frames %d  avg %.1f fps (%.1f ms)  worst %.1f fps (%.1f ms)  3D %.1f ms  sim %.1f ms\n", q[i],
+        k += (size_t)snprintf(out + k, n - k, "%-6s frames %d  avg %.1f fps (%.2f ms)  worst %.1f fps (%.2f ms)  3D %.2f ms  sim %.2f ms\n", q[i],
                               r.frames, r.avg_fps, r.avg_ms, r.min_fps, r.max_ms, r.render_ms, r.sim_ms);
     }
 }
@@ -735,7 +735,8 @@ void bench_report(char* out, size_t n) {
 void scr_bench(bool enter) {
     static int stage, frame;
     static double sum_ms, sum_r, sum_s;
-    static float max_ms;
+    static float max_ms, last_ms;
+    static uint32_t prev_start;
     static int prev_quality;
     const int FRAMES = 240;
     if (enter) {
@@ -801,7 +802,7 @@ void scr_bench(bool enter) {
         for (int i = 0; i < 30 * 20; i++) { g_match.input_fresh = false; g_match.update(SIM_DT); }
         frame = 0;
         sum_ms = sum_r = sum_s = 0;
-        max_ms = 0;
+        max_ms = last_ms = 0;
     }
     // camera cycle: broadcast, sideline, overview, running
     static const int cams[4] = {CAM_BROADCAST, CAM_SIDELINE, CAM_OVERVIEW, CAM_RUN};
@@ -814,11 +815,15 @@ void scr_bench(bool enter) {
     g_match.render();
     uint32_t t2 = plat::micros();
     hud::scoreboard(g_match);
-    if (frame > 0) {   // frame_dt covers the whole previous frame including present()
-        float ms = app::frame_dt() * 1000.0f;
-        sum_ms += ms;
-        if (ms > max_ms) max_ms = ms;
+    // Whole-frame time = start of this frame to start of the previous one, so it
+    // includes present() and the main loop. Measured here rather than taken from
+    // app::frame_dt(), which the main loop clamps to 1..250 ms for the simulation.
+    if (frame > 0) {
+        last_ms = (t0 - prev_start) / 1000.0f;
+        sum_ms += last_ms;
+        if (last_ms > max_ms) max_ms = last_ms;
     }
+    prev_start = t0;
     sum_s += (t1 - t0) / 1000.0;
     sum_r += (t2 - t1) / 1000.0;
     frame++;
@@ -827,7 +832,7 @@ void scr_bench(bool enter) {
     snprintf(b, sizeof b, "BENCHMARK %s  %d/%d", q[stage], frame, FRAMES);
     tint_rect(0, 0, SCREEN_W, 12, rgb565(0, 0, 0), 180);
     text(4, 2, b, col::yellow);
-    snprintf(b, sizeof b, "%.1f MS", app::frame_dt() * 1000.0f);
+    snprintf(b, sizeof b, "%.1f MS", last_ms);
     text_right(SCREEN_W - 4, 2, b, col::white);
     if (frame >= FRAMES) {
         BenchResult& r = s_bench[stage];

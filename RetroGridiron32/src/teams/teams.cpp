@@ -3,57 +3,14 @@
 
 #define C(r, g, b) rgb565(r, g, b)
 
-// Index = conf * 16 + div * 4 + slot. All names, colours and emblems are
-// original to this game.
-const TeamInfo g_teams[32] = {
-    // LIBERTY CONFERENCE - NORTH
-    {"BOSTON", "IRONCLADS", "BOS", C(20, 34, 86), C(176, 184, 196), C(230, 230, 236), 2, OS_WEST_COAST, DS_COVER2, 0, 0, 2, 0},
-    {"BUFFALO", "BLIZZARD", "BUF", C(70, 150, 220), C(245, 245, 250), C(20, 40, 90), 3, OS_GROUND_POUND, DS_BEND, 0, 0, -1, 1},
-    {"PROVIDENCE", "PRIVATEERS", "PRV", C(24, 24, 28), C(226, 178, 40), C(226, 178, 40), 1, OS_VERTICAL, DS_BLITZ, 0, 0, -2, 0},
-    {"NEW YORK", "EMPIRE", "NYE", C(92, 40, 150), C(196, 200, 210), C(240, 240, 240), 3, OS_AIR_RAID, DS_MAN_PRESS, 0, 0, 1, 0},
-    // LIBERTY - EAST
-    {"PHILADELPHIA", "FOUNDERS", "PHI", C(120, 26, 40), C(236, 222, 180), C(236, 222, 180), 0, OS_BALANCED, DS_34_HYBRID, 0, 1, 1, 0},
-    {"BALTIMORE", "ANCHORS", "BAL", C(0, 122, 128), C(18, 30, 70), C(240, 240, 240), 2, OS_GROUND_POUND, DS_BLITZ, 0, 1, 0, 0},
-    {"WASHINGTON", "SENTINELS", "WAS", C(196, 30, 40), C(20, 32, 80), C(240, 240, 240), 1, OS_WEST_COAST, DS_BALANCED, 0, 1, -1, 1},
-    {"NORFOLK", "NAVIGATORS", "NOR", C(16, 120, 80), C(244, 204, 60), C(240, 240, 240), 0, OS_SPREAD_OPTION, DS_COVER2, 0, 1, -3, 0},
-    // LIBERTY - SOUTH
-    {"MIAMI", "SURGE", "MIA", C(236, 70, 150), C(40, 200, 200), C(250, 250, 250), 1, OS_AIR_RAID, DS_MAN_PRESS, 0, 2, 2, 1},
-    {"ORLANDO", "COMETS", "ORL", C(246, 120, 30), C(20, 36, 96), C(250, 250, 250), 3, OS_SPREAD_OPTION, DS_BLITZ, 0, 2, 0, 0},
-    {"ATLANTA", "ARSENAL", "ATL", C(170, 20, 30), C(22, 22, 24), C(200, 200, 200), 2, OS_VERTICAL, DS_34_HYBRID, 0, 2, 1, 0},
-    {"CHARLOTTE", "COPPERHEADS", "CHA", C(184, 100, 50), C(24, 24, 24), C(236, 200, 150), 1, OS_BALANCED, DS_BEND, 0, 2, -2, 0},
-    // LIBERTY - WEST
-    {"CHICAGO", "HAVOC", "CHI", C(26, 26, 30), C(214, 30, 40), C(214, 30, 40), 0, OS_GROUND_POUND, DS_BLITZ, 0, 3, 3, 0},
-    {"DETROIT", "DYNAMOS", "DET", C(10, 110, 230), C(196, 200, 210), C(20, 20, 24), 1, OS_AIR_RAID, DS_COVER2, 0, 3, -1, 0},
-    {"PITTSBURGH", "FOUNDRY", "PIT", C(90, 96, 106), C(246, 140, 20), C(20, 20, 24), 2, OS_GROUND_POUND, DS_34_HYBRID, 0, 3, 1, 0},
-    {"COLUMBUS", "CANNONS", "COL", C(190, 16, 30), C(150, 150, 156), C(240, 240, 240), 0, OS_WEST_COAST, DS_MAN_PRESS, 0, 3, -2, 1},
-    // FRONTIER CONFERENCE - NORTH
-    {"SEATTLE", "SASQUATCH", "SEA", C(26, 90, 48), C(120, 80, 40), C(220, 210, 170), 3, OS_SPREAD_OPTION, DS_BEND, 1, 0, 1, 0},
-    {"PORTLAND", "LUMBERJACKS", "POR", C(200, 30, 30), C(24, 24, 24), C(240, 240, 240), 2, OS_GROUND_POUND, DS_BALANCED, 1, 0, -1, 0},
-    {"MINNESOTA", "YETIS", "MIN", C(160, 210, 240), C(30, 60, 120), C(30, 60, 120), 0, OS_WEST_COAST, DS_COVER2, 1, 0, 0, 1},
-    {"DENVER", "SUMMIT", "DEN", C(80, 40, 120), C(246, 160, 40), C(240, 240, 240), 1, OS_VERTICAL, DS_BLITZ, 1, 0, 2, 0},
-    // FRONTIER - EAST
-    {"KANSAS CITY", "TWISTERS", "KAN", C(250, 196, 20), C(26, 26, 30), C(26, 26, 30), 3, OS_AIR_RAID, DS_BALANCED, 1, 1, 3, 0},
-    {"ST LOUIS", "ARCHERS", "STL", C(30, 70, 170), C(210, 30, 40), C(240, 240, 240), 1, OS_BALANCED, DS_MAN_PRESS, 1, 1, -1, 0},
-    {"OMAHA", "STAMPEDE", "OMA", C(110, 66, 36), C(236, 190, 70), C(236, 190, 70), 2, OS_GROUND_POUND, DS_34_HYBRID, 1, 1, -3, 0},
-    {"OKLAHOMA", "WRANGLERS", "OKL", C(214, 96, 20), C(250, 250, 250), C(40, 30, 30), 0, OS_SPREAD_OPTION, DS_BLITZ, 1, 1, 0, 1},
-    // FRONTIER - SOUTH
-    {"HOUSTON", "ORBITERS", "HOU", C(20, 30, 80), C(246, 110, 30), C(240, 240, 240), 3, OS_VERTICAL, DS_COVER2, 1, 2, 0, 0},
-    {"SAN ANTONIO", "SIDEWINDERS", "SAN", C(206, 180, 130), C(0, 150, 150), C(30, 30, 30), 1, OS_SPREAD_OPTION, DS_BEND, 1, 2, -2, 0},
-    {"NEW ORLEANS", "GRIFFINS", "NOL", C(100, 30, 130), C(220, 180, 60), C(220, 180, 60), 2, OS_WEST_COAST, DS_34_HYBRID, 1, 2, 2, 0},
-    {"MEMPHIS", "MOJO", "MEM", C(40, 110, 200), C(250, 210, 40), C(20, 20, 30), 0, OS_GROUND_POUND, DS_MAN_PRESS, 1, 2, -1, 0},
-    // FRONTIER - WEST
-    {"LOS ANGELES", "QUAKE", "LAX", C(250, 220, 40), C(60, 30, 110), C(60, 30, 110), 1, OS_AIR_RAID, DS_BLITZ, 1, 3, 1, 1},
-    {"SAN DIEGO", "TIDE", "SDG", C(20, 180, 200), C(16, 36, 80), C(250, 250, 250), 0, OS_WEST_COAST, DS_COVER2, 1, 3, 0, 0},
-    {"LAS VEGAS", "HIGH ROLLERS", "LVG", C(20, 20, 20), C(220, 180, 60), C(200, 200, 210), 3, OS_VERTICAL, DS_BALANCED, 1, 3, 2, 0},
-    {"PHOENIX", "SCORPIONS", "PHX", C(230, 100, 40), C(90, 40, 120), C(250, 250, 250), 2, OS_BALANCED, DS_34_HYBRID, 1, 3, -2, 0},
-};
+// The league (names, colours, emblems, styles, conferences and divisions) is
+// defined in assets/teams/teams.json; tools/asset_converter.py turns it into
+// teams_data.inc. All names, colours and emblems are original to this game.
+#include "teams_data.inc"
 
-const char* conf_name(int c) { return c == 0 ? "LIBERTY" : "FRONTIER"; }
-const char* conf_abbr(int c) { return c == 0 ? "LC" : "FC"; }
-const char* div_name(int d) {
-    static const char* n[4] = {"NORTH", "EAST", "SOUTH", "WEST"};
-    return n[d & 3];
-}
+const char* conf_name(int c) { return kConfName[c & 1]; }
+const char* conf_abbr(int c) { return kConfAbbr[c & 1]; }
+const char* div_name(int d) { return kDivName[d & 3]; }
 const char* off_style_name(int s) {
     static const char* n[OS_COUNT] = {"BALANCED", "AIR RAID", "WEST COAST", "GROUND & POUND", "SPREAD OPTION", "VERTICAL"};
     return n[rg_clamp(s, 0, OS_COUNT - 1)];
