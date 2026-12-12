@@ -35,7 +35,11 @@ struct PlayerStats {
     int16_t kr_yds, pr_yds;
 };
 
-#define MAX_PLAYERS 1200
+#define MAX_PLAYERS 1400
+#define TEAM_FA 255
+#define TEAM_PROSPECT 254
+#define TEAM_RETIRED 253
+#define DEPTH_N 6
 #define ROSTER_MAX 34
 #define ROSTER_SIZE 30
 #define NUM_TEAMS 32
@@ -43,7 +47,7 @@ struct PlayerStats {
 struct TeamRoster {
     uint16_t ids[ROSTER_MAX];
     uint8_t count;
-    uint16_t depth[P_COUNT][4];   // player ids, 0xFFFF = empty
+    uint16_t depth[P_COUNT][DEPTH_N];   // player ids, 0xFFFF = empty
 };
 
 // A league: all players + rosters. Play Now uses the default league; the
@@ -61,6 +65,7 @@ const char* player_first(const Player& p);
 const char* player_last(const Player& p);
 void player_name(const Player& p, char* out, size_t n);     // "J. SMITH"
 int compute_ovr(const Player& p);
+int ovr_at(const Player& p, int pos);       // rating if played out of position
 int pos_group(int pos);           // for depth chart substitution fallbacks
 bool pos_is_ol(int pos);
 bool pos_is_dl(int pos);
@@ -77,3 +82,9 @@ int team_off_rating(const League& L, int team);
 int team_def_rating(const League& L, int team);
 int unit_rating(const League& L, int team, int unit);   // 0 QB 1 RB 2 WR 3 TE 4 OL 5 DL 6 LB 7 DB 8 K
 int roster_count_pos(const League& L, int team, int pos);
+void league_compact(League& L);           // drop retired players, remap ids
+int depth_player(const League& L, int team, int pos, int idx);   // -1 if none
+extern const char* const g_first_names[];
+extern const char* const g_last_names[];
+int num_first_names();
+int num_last_names();

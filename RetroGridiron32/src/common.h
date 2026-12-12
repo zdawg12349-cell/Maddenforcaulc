@@ -74,7 +74,7 @@ static inline float rg_approach(float v, float target, float step) {
 }
 
 // RGB565 color helpers
-static inline uint16_t rgb565(int r, int g, int b) {
+static constexpr inline uint16_t rgb565(int r, int g, int b) {
     return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3));
 }
 static inline int c565_r(uint16_t c) { return (c >> 8) & 0xF8; }
