@@ -70,6 +70,7 @@ struct GameState {
     bool last_pen_accepted;
     int8_t pat_two;             // PAT kind for the current try (0 kick, 1 two-point)
     int8_t last_scorer;
+    int8_t kick_adj;            // yards added to the next kickoff spot (a foul after a touchdown)
 };
 
 float team_dir(const GameState& g, int team);          // +1 when the team attacks +x

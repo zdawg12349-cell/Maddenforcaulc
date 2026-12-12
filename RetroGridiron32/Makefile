@@ -25,6 +25,7 @@ SRC_DIRS   := src/platform src/engine src/entities src/animation src/teams src/g
 LIB_SRCS   := $(foreach d,$(SRC_DIRS),$(wildcard $(d)/*.cpp))
 GAME_SRCS  := $(LIB_SRCS) src/main.cpp
 TEST_SRCS  := $(wildcard tests/*_tests.cpp)
+TEST_HDRS  := $(wildcard tests/*.h)
 TESTS      := $(patsubst tests/%.cpp,build/tests/%,$(TEST_SRCS))
 
 # ---------------------------------------------------------------- calculator
@@ -105,7 +106,7 @@ $(HOST_DIR)/rg32: $(HOST_OBJS) $(HOST_DIR)/obj/main.o
 host: $(HOST_DIR)/rg32
 
 # unit tests always use the headless host build
-build/tests/%: tests/%.cpp tests/test_common.h $(patsubst src/%.cpp,build/host/obj/%.o,$(LIB_SRCS))
+build/tests/%: tests/%.cpp $(TEST_HDRS) $(patsubst src/%.cpp,build/host/obj/%.o,$(LIB_SRCS))
 	@mkdir -p build/tests
 	$(HOST_CXX) -std=c++11 -O2 -g -Wall -Wextra -Isrc $< $(filter %.o,$^) -o $@ -lm
 
@@ -149,7 +150,7 @@ build/armv5/obj/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
 	$(ARMV5_CXX) $(ARMV5_FLAGS) -c $< -o $@
 
-build/armv5/tests/%: tests/%.cpp tests/test_common.h $(ARMV5_OBJS)
+build/armv5/tests/%: tests/%.cpp $(TEST_HDRS) $(ARMV5_OBJS)
 	@mkdir -p build/armv5/tests
 	$(ARMV5_CXX) $(ARMV5_FLAGS) $< $(ARMV5_OBJS) -o $@ -lm
 

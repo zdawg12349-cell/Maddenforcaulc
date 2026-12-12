@@ -140,18 +140,25 @@ int read(const char* base, uint16_t kind, uint16_t version, uint16_t min_version
     if (r == SAVE_OK) return SAVE_OK;
     // version mismatches are reported as-is: the backup is from the same game
     if (r == SAVE_OLD_VERSION || r == SAVE_NEWER_VERSION || r == SAVE_WRONG_KIND) return r;
-    int rb = check_file(bak, kind, version, min_version, data, size, out_version);
-    if (rb == SAVE_OK) return SAVE_RESTORED_BACKUP;
-    // an interrupted save may have left a complete, verified temporary file
-    int rt = check_file(tmp, kind, version, min_version, data, size, out_version);
-    if (rt == SAVE_OK) return SAVE_RESTORED_BACKUP;
-    return r;
+    int rb = read_backup(base, kind, version, min_version, data, size, out_version);
+    return rb == SAVE_RESTORED_BACKUP ? rb : r;
+}
+
+int read_backup(const char* base, uint16_t kind, uint16_t version, uint16_t min_version, void* data, uint32_t size,
+                uint16_t* out_version) {
+    char live[160], tmp[160], bak[160];
+    paths(base, live, tmp, bak, sizeof live);
+    // A complete temporary file only survives when the power went out between
+    // its verification and the final rename, so it is newer than the backup.
+    if (check_file(tmp, kind, version, min_version, data, size, out_version) == SAVE_OK) return SAVE_RESTORED_BACKUP;
+    if (check_file(bak, kind, version, min_version, data, size, out_version) == SAVE_OK) return SAVE_RESTORED_BACKUP;
+    return SAVE_MISSING;
 }
 
 bool exists(const char* base) {
     char live[160], tmp[160], bak[160];
     paths(base, live, tmp, bak, sizeof live);
-    return file_exists(live) || file_exists(bak);
+    return file_exists(live) || file_exists(bak) || file_exists(tmp);
 }
 
 void remove_all(const char* base) {

@@ -39,6 +39,10 @@ int write(const char* base, uint16_t kind, uint16_t version, const void* data, u
 // min_version: oldest format the caller can read (older -> SAVE_OLD_VERSION).
 int read(const char* base, uint16_t kind, uint16_t version, uint16_t min_version, void* data, uint32_t size,
          uint16_t* out_version = 0);
+// Only the fallbacks (interrupted-save temporary file, then the backup):
+// SAVE_RESTORED_BACKUP when one of them is valid, SAVE_MISSING otherwise.
+int read_backup(const char* base, uint16_t kind, uint16_t version, uint16_t min_version, void* data, uint32_t size,
+                uint16_t* out_version = 0);
 bool exists(const char* base);
 void remove_all(const char* base);
 // Test hooks: fail the next write after n bytes (simulates a full disk).

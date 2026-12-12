@@ -253,7 +253,9 @@ static void apply_result(GameState& g, const PlayOutcome& o) {
         else if (o.end == END_TD && tb != off) { g.score[tb] += 2; g.events |= EV_2PT_FAIL; }   // defensive return
         else g.events |= g.pat_two ? EV_2PT_FAIL : EV_XP_MISS;
         ot_complete(g, scorer);
-        setup_kickoff(g, scorer, 35);
+        // a foul after the touchdown is enforced on the kickoff
+        setup_kickoff(g, scorer, rg_clamp(35.0f + g.kick_adj, 15.0f, 50.0f));
+        g.kick_adj = 0;
         check_ot_end(g);
         return;
     }
@@ -390,6 +392,10 @@ static void apply_penalty(GameState& g, const PlayOutcome& o) {
     if (p.team == off) {
         if (penalty_loss_of_down(p.type)) {
             float spot = x_to_yl(g, off, p.spot_x);
+            if (penalty_spot_foul(p.type) && spot <= 0.0f && g.phase == PH_PLAY) {
+                score_safety(g, off);   // grounding from the end zone
+                return;
+            }
             float nl = rg_min(g.los - rg_min((float)yards, g.los * 0.5f), spot);
             g.los = rg_max(nl, 1.0f);
             g.down++;
@@ -431,12 +437,15 @@ void rules_apply(GameState& g, const PlayOutcome& o) {
             g.last_pen_accepted = true;
         }
         if (g.twomin_pending) { g.twomin_pending = false; g.events |= EV_TWO_MIN; g.clock_running = false; }
-        if (g.qtr_expired) rules_end_period(g);
+        // time can only have expired before a try or an untimed down: that
+        // down is still played after a dead-ball foul
         return;
     }
 
     bool live_pen = o.pen.type != PEN_NONE && !penalty_post_play(o.pen.type) && g.phase != PH_KICKOFF;
+    bool untimed_down = false;
     if (live_pen) {
+        int off_at_snap = g.possession;
         GameState acc = g, dec = g;
         apply_penalty(acc, o);
         acc.events |= EV_PENALTY;
@@ -445,6 +454,8 @@ void rules_apply(GameState& g, const PlayOutcome& o) {
         if (rules_value(acc, offended) > rules_value(dec, offended)) {
             g = acc;
             g.last_pen_accepted = true;
+            // a period cannot end on an accepted defensive foul: one untimed down
+            untimed_down = o.pen.team != off_at_snap && g.phase == PH_PLAY;
         } else {
             g = dec;
             g.events |= EV_PENALTY | EV_PEN_DECLINED;
@@ -460,6 +471,9 @@ void rules_apply(GameState& g, const PlayOutcome& o) {
                 g.kick_from += (o.pen.team == g.possession) ? -yards : yards;
                 g.kick_from = rg_clamp(g.kick_from, 15.0f, 50.0f);
                 g.los = g.kick_from;
+            } else if (g.phase == PH_PAT) {
+                // after a touchdown: moves the ensuing kickoff
+                g.kick_adj = (int8_t)((o.pen.team == g.possession) ? -yards : yards);
             } else if (g.phase == PH_PLAY) {
                 if (o.pen.team == g.possession) g.los = rg_max(1.0f, g.los - rg_min((float)yards, g.los * 0.5f));
                 else {
@@ -479,7 +493,7 @@ void rules_apply(GameState& g, const PlayOutcome& o) {
         g.clock_running = false;
     }
     // the period ends after the play (a try after a touchdown is still played)
-    if (g.qtr_expired && g.phase != PH_PAT && g.phase != PH_GAME_OVER) rules_end_period(g);
+    if (g.qtr_expired && g.phase != PH_PAT && g.phase != PH_GAME_OVER && !untimed_down) rules_end_period(g);
     else if (g.qtr_expired && g.phase == PH_GAME_OVER) g.qtr_expired = false;
 }
 

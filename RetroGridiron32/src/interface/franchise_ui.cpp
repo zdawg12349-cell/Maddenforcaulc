@@ -655,7 +655,7 @@ void scr_fr_roster(bool enter) {
                 ui::toast(b);
                 fr_news(F, "RELEASED %s %s", pos_name(L.players[conf_pid].pos), nm);
                 request_save(false);
-            } else ui::toast("CAN'T RELEASE (ROSTER MIN / ONLY QB OR K)", col::red);
+            } else ui::toast("CAN'T RELEASE: ROSTER MIN OR ONLY QB/K/P", col::red);
         }
     } else if (mode == 0) {
         l.set(n, 15);

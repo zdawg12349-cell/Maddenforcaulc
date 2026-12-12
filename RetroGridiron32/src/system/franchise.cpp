@@ -872,13 +872,17 @@ int fr_ai_draft_choice(const Franchise& F, int team) {
     return best;
 }
 
+// The fewest players at each position a team needs to field its lineups
+// (QB HB FB WR TE LT LG C RG RT DE DT OLB MLB CB FS SS K P).
+static const int8_t s_required[P_COUNT] = {2, 1, 0, 3, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 2, 1, 1, 1, 1};
+
 static uint16_t weakest_player(const League& L, int team) {
     const TeamRoster& R = L.rosters[team];
     uint16_t w = 0xFFFF;
     int wv = 1 << 30;
     for (int i = 0; i < R.count; i++) {
         const Player& P = L.players[R.ids[i]];
-        if (roster_count_pos(L, team, P.pos) <= 1) continue;   // keep at least one at every spot
+        if (roster_count_pos(L, team, P.pos) <= rg_max(1, (int)s_required[P.pos])) continue;   // keep every spot covered
         int v = fr_trade_value(P);
         if (v < wv) { wv = v; w = R.ids[i]; }
     }
@@ -954,11 +958,42 @@ bool fr_release_player(Franchise& F, int team, uint16_t pid) {
     League& L = F.league;
     if (pid >= L.nplayers || L.players[pid].team != team) return false;
     if (L.rosters[team].count <= 22) return false;
-    if (roster_count_pos(L, team, L.players[pid].pos) <= 1 && (L.players[pid].pos == P_QB || L.players[pid].pos == P_K)) return false;
+    int pos = L.players[pid].pos;
+    if (roster_count_pos(L, team, pos) <= 1 && (pos == P_QB || pos == P_K || pos == P_P)) return false;
     roster_remove(L, team, pid);
     L.players[pid].team = TEAM_FA;
     fix_depth(F, team);
     return true;
+}
+
+// Signs the best free agent at every position where `team` is below the
+// minimum, cutting its weakest surplus player when the roster is full. When
+// nobody is available at a position a replacement-level player is created, so
+// no team ever starts a season without a quarterback, kicker or punter.
+static void fill_required(Franchise& F, int team) {
+    League& L = F.league;
+    static uint16_t fa[MAX_PLAYERS];
+    Rng rng(F.seed ^ (F.year * 7717u + team));
+    for (int p = 0; p < P_COUNT; p++) {
+        for (int guard = 0; guard < 4 && roster_count_pos(L, team, p) < s_required[p]; guard++) {
+            uint16_t pick = 0xFFFF;
+            if (fr_list_free_agents(F, fa, MAX_PLAYERS, p) > 0) pick = fa[0];
+            else pick = generate_player(L, rng, p, 3, TEAM_FA, rng.range(25, 30));
+            if (pick == 0xFFFF) break;
+            if (L.rosters[team].count >= ROSTER_MAX) {
+                uint16_t cut = weakest_player(L, team);
+                if (cut == 0xFFFF) break;
+                roster_remove(L, team, cut);
+                L.players[cut].team = TEAM_FA;
+            }
+            if (!fr_sign_free_agent(F, team, pick)) break;
+            if (team == F.user_team) {
+                char nm[24];
+                player_name(L.players[pick], nm, sizeof nm);
+                fr_news(F, "SIGNED %s %s (NEEDED)", pos_name(p), nm);
+            }
+        }
+    }
 }
 
 void fr_free_agency_ai(Franchise& F) {
@@ -984,20 +1019,11 @@ void fr_free_agency_ai(Franchise& F) {
             if (n == 0) break;
             fr_sign_free_agent(F, t, fa[0]);
         }
+        fill_required(F, t);
         roster_sort_depth(L, t);
     }
-    // the user's team can never be left without a kicker or quarterback
-    for (int p = 0; p < P_COUNT; p++) {
-        if (p != P_QB && p != P_K && p != P_P) continue;
-        if (roster_count_pos(L, F.user_team, p) == 0) {
-            int n = fr_list_free_agents(F, fa, MAX_PLAYERS, p);
-            if (n > 0 && fr_sign_free_agent(F, F.user_team, fa[0])) {
-                char nm[24];
-                player_name(L.players[fa[0]], nm, sizeof nm);
-                fr_news(F, "SIGNED %s %s (NEEDED)", pos_name(p), nm);
-            }
-        }
-    }
+    // the user's team is never left short at a position either
+    fill_required(F, F.user_team);
     // and never short-handed: top the user's roster up to a playable size
     for (int guard = 0; guard < 12 && L.rosters[F.user_team].count < ROSTER_SIZE - 4; guard++) {
         int need_pos = -1, need = 0;
@@ -1043,20 +1069,36 @@ bool fr_trade_accept(const Franchise& F, int other, const uint16_t* give, int ng
     if (ng == 0 || nget == 0) { snprintf(why, n, "BOTH SIDES MUST INCLUDE A PLAYER"); return false; }
     int vg = 0, vr = 0;
     for (int i = 0; i < ng; i++) {
-        if (L.players[give[i]].team != F.user_team) { snprintf(why, n, "INVALID PLAYER"); return false; }
+        if (give[i] >= L.nplayers || L.players[give[i]].team != F.user_team) { snprintf(why, n, "INVALID PLAYER"); return false; }
+        for (int k = 0; k < i; k++)
+            if (give[k] == give[i]) { snprintf(why, n, "INVALID PLAYER"); return false; }
         vg += fr_trade_value(L.players[give[i]]);
+    }
+    for (int i = 0; i < nget; i++) {
+        if (get[i] >= L.nplayers) { snprintf(why, n, "INVALID PLAYER"); return false; }
+        for (int k = 0; k < i; k++)
+            if (get[k] == get[i]) { snprintf(why, n, "INVALID PLAYER"); return false; }
+    }
+    // neither side may be left without a quarterback, kicker or punter
+    static const uint8_t critical[3] = {P_QB, P_K, P_P};
+    for (int c = 0; c < 3; c++) {
+        int p = critical[c], out_u = 0, out_o = 0;
+        for (int i = 0; i < ng; i++) if (L.players[give[i]].pos == p) out_u++;
+        for (int i = 0; i < nget; i++) if (L.players[get[i]].pos == p) out_o++;
+        if (roster_count_pos(L, F.user_team, p) - out_u + out_o < 1) {
+            snprintf(why, n, "YOU WOULD HAVE NO %s", pos_name(p));
+            return false;
+        }
+        if (roster_count_pos(L, other, p) - out_o + out_u < 1) {
+            snprintf(why, n, "%s WON'T TRADE THEIR ONLY %s", g_teams[other].abbr, pos_name(p));
+            return false;
+        }
     }
     for (int i = 0; i < nget; i++) {
         const Player& P = L.players[get[i]];
         if (P.team != other) { snprintf(why, n, "INVALID PLAYER"); return false; }
         if (P.injury) { snprintf(why, n, "PLAYER IS INJURED"); return false; }
         vr += fr_trade_value(P);
-        // never give away the only quarterback / kicker
-        if ((P.pos == P_QB || P.pos == P_K) && roster_count_pos(L, other, P.pos) <= 1) {
-            bool replaced = false;
-            for (int k = 0; k < ng; k++) if (L.players[give[k]].pos == P.pos) replaced = true;
-            if (!replaced) { snprintf(why, n, "%s WON'T TRADE THEIR ONLY %s", g_teams[other].abbr, pos_name(P.pos)); return false; }
-        }
     }
     int oc = L.rosters[other].count - nget + ng, uc = L.rosters[F.user_team].count - ng + nget;
     if (oc > ROSTER_MAX || uc > ROSTER_MAX) { snprintf(why, n, "ROSTER WOULD BE OVER %d", ROSTER_MAX); return false; }
@@ -1145,6 +1187,14 @@ bool fr_sane(const Franchise& F) {
     const League& L = F.league;
     if (F.user_team >= NUM_TEAMS || L.nplayers > MAX_PLAYERS || F.phase > FP_FREE_AGENCY || F.week > FR_WEEKS) return false;
     if (F.npo > FR_PO_GAMES || F.nprospects > FR_MAX_PROSPECTS || F.draft_pick > FR_DRAFT_PICKS || F.nnews > FR_NEWS) return false;
+    if (F.difficulty > 2 || F.qtr_index > 8 || F.pen_freq > 3 || F.year == 0) return false;
+    if (F.champion < -1 || F.champion >= NUM_TEAMS) return false;
+    for (int i = 0; i < NUM_TEAMS; i++)
+        if (F.draft_order[i] >= NUM_TEAMS) return false;
+    for (int i = 0; i < F.draft_pick; i++)
+        if (F.draft_log[i] != 0xFFFF && F.draft_log[i] >= L.nplayers) return false;
+    for (int i = 0; i < FR_NEWS; i++)
+        if (memchr(F.news[i], 0, sizeof F.news[i]) == 0) return false;   // unterminated text
     for (int g = 0; g < FR_GAMES; g++) {
         const FrGame& G = F.games[g];
         if (G.home >= NUM_TEAMS || G.away >= NUM_TEAMS || G.week >= FR_WEEKS) return false;
@@ -1169,13 +1219,19 @@ bool fr_sane(const Franchise& F) {
         if (F.prospects[i] != 0xFFFF && F.prospects[i] >= L.nplayers) return false;
     for (int c = 0; c < 2; c++)
         for (int s = 0; s < 7; s++)
-            if (F.seeds[c][s] >= NUM_TEAMS) return false;
+            if (F.seeds[c][s] < -1 || F.seeds[c][s] >= NUM_TEAMS) return false;
     return true;
 }
 
 int fr_load(Franchise& F) {
     int r = save::read("RG32_franchise", SK_FRANCHISE, FR_VERSION, FR_VERSION, &F, sizeof F);
-    if (save::result_ok(r) && !fr_sane(F)) return SAVE_CORRUPT;
+    if (save::result_ok(r) && !fr_sane(F)) {
+        // intact file, impossible contents: the previous save may still be good
+        if (r == SAVE_OK && save::read_backup("RG32_franchise", SK_FRANCHISE, FR_VERSION, FR_VERSION, &F, sizeof F) == SAVE_RESTORED_BACKUP &&
+            fr_sane(F))
+            return SAVE_RESTORED_BACKUP;
+        return SAVE_CORRUPT;
+    }
     return r;
 }
 

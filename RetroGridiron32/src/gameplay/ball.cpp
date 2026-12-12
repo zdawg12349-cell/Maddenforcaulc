@@ -9,8 +9,12 @@ bool step(Ball& b, float dt, Rng& rng) {
     float drag = 1.0f - BALL_DRAG * dt;
     b.v.x *= drag;
     b.v.y *= drag;
+    // exact for constant gravity at any step size, so a pass arrives at the
+    // height solve_launch aimed for even at the 30 Hz simulation rate
+    b.p.x += b.v.x * dt;
+    b.p.y += b.v.y * dt;
+    b.p.z += b.v.z * dt - 0.5f * BALL_G * dt * dt;
     b.v.z -= BALL_G * dt;
-    b.p = b.p + b.v * dt;
     if (b.p.z <= 0.12f && b.v.z < 0) {
         hit = true;
         b.p.z = 0.12f;
