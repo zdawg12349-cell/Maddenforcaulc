@@ -133,6 +133,36 @@ class PngTests(Tmp):
             ac.read_png(self.path("i.png"))
 
 
+class PpmTests(Tmp):
+    def test_ppm_to_png(self):
+        px = bytes((x * 9 + y) & 0xFF for y in range(3) for x in range(4 * 3))
+        os.makedirs(self.path("in"))
+        with open(self.path("in/a.ppm"), "wb") as f:
+            f.write(b"P6\n# made by a test\n4 3\n255\n" + px)
+        w, h, rows = ac.read_ppm(self.path("in/a.ppm"))
+        self.assertEqual((w, h), (4, 3))
+        self.assertEqual(rows[2][3], tuple(px[(2 * 4 + 3) * 3:(2 * 4 + 3) * 3 + 3]))
+        self.assertEqual(ac.convert_screenshots(self.path("in"), self.path("out"), 2), ["a.ppm"])
+        w2, h2, big = ac.read_png(self.path("out/a.png"))
+        self.assertEqual((w2, h2), (8, 6))
+        for y in range(6):
+            for x in range(8):
+                self.assertEqual(big[y][x][:3], rows[y // 2][x // 2])
+
+    def test_bad_ppm(self):
+        for name, data, msg in (("p3.ppm", b"P3\n1 1\n255\n0 0 0\n", "binary PPM"),
+                                ("deep.ppm", b"P6\n1 1\n65535\n\0\0\0\0\0\0", "8-bit"),
+                                ("short.ppm", b"P6\n2 2\n255\n\0\0\0", "truncated PPM pixel"),
+                                ("hdr.ppm", b"P6\n2", "truncated PPM header")):
+            with open(self.path(name), "wb") as f:
+                f.write(data)
+            with self.assertRaisesRegex(ac.AssetError, msg):
+                ac.read_ppm(self.path(name))
+        os.makedirs(self.path("empty"))
+        with self.assertRaisesRegex(ac.AssetError, "no .ppm"):
+            ac.convert_screenshots(self.path("empty"), self.path("o"), 1)
+
+
 class Rgb565Tests(unittest.TestCase):
     def test_packing_matches_common_h(self):
         self.assertEqual(ac.rgb565(0, 0, 0), 0x0000)

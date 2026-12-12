@@ -13,8 +13,10 @@ Commands
                         "make check-assets"
   image IN.png OUT.h    convert any PNG to a 16-bit RGB565 C array
         [--name NAME] [--key RRGGBB]
-  preview OUT.png       render a sheet of all 32 teams' colours, emblems and
-        [--scale N]     names with the game's own font, to check colour clashes
+  preview OUT.png       render a sheet of all 32 teams' colours and names with
+        [--scale N]     the game's own font, to check colour clashes
+  screenshots SRC DST   convert the tour's .ppm screenshots (make tour) to PNG,
+        [--scale N]     enlarged N times without smoothing; used by "make screenshots"
 
 Source assets
   assets/teams/teams.json  -> src/teams/teams_data.inc
@@ -155,6 +157,46 @@ def write_png(path, width, height, rows):
     out += chunk(b"IEND", b"")
     with open(path, "wb") as f:
         f.write(out)
+
+
+def read_ppm(path):
+    """Reads a binary PPM (P6, maxval 255), as the tour and --shot write them.
+    Returns (width, height, rows) with rows of (r, g, b) tuples."""
+    with open(path, "rb") as f:
+        data = f.read()
+    fields, pos = [], 0
+    while len(fields) < 4:                      # magic, width, height, maxval
+        while pos < len(data) and data[pos:pos + 1].isspace():
+            pos += 1
+        if data[pos:pos + 1] == b"#":           # comment to end of line
+            while pos < len(data) and data[pos:pos + 1] not in (b"\n", b"\r"):
+                pos += 1
+            continue
+        start = pos
+        while pos < len(data) and not data[pos:pos + 1].isspace():
+            pos += 1
+        if start == pos:
+            raise AssetError("%s: truncated PPM header" % path)
+        fields.append(data[start:pos])
+    if fields[0] != b"P6":
+        raise AssetError("%s: not a binary PPM (P6) file" % path)
+    try:
+        w, h, maxval = int(fields[1]), int(fields[2]), int(fields[3])
+    except ValueError:
+        raise AssetError("%s: bad PPM header" % path)
+    if maxval != 255 or w <= 0 or h <= 0:
+        raise AssetError("%s: unsupported PPM (need 8-bit samples)" % path)
+    px = data[pos + 1:pos + 1 + w * h * 3]
+    if len(px) != w * h * 3:
+        raise AssetError("%s: truncated PPM pixel data" % path)
+    return w, h, [[tuple(px[(y * w + x) * 3:(y * w + x) * 3 + 3]) for x in range(w)] for y in range(h)]
+
+
+def scale_rows(rows, n):
+    """Nearest-neighbour upscale, which keeps the pixel art sharp."""
+    if n <= 1:
+        return rows
+    return [[p for p in row for _ in range(n)] for row in rows for _ in range(n)]
 
 
 def rgb565(r, g, b):
@@ -430,10 +472,20 @@ def render_preview(path, scale):
         text(84, y + 3, "%s %s" % (t["city"], t["name"]), (220, 220, 220))
         if i % 4 == 0:
             box(56, y, 1, cell_h * 4 - 2, (90, 90, 110))
-    if scale > 1:
-        img = [[px for px in row for _ in range(scale)] for row in img for _ in range(scale)]
-        w, h = w * scale, h * scale
-    write_png(path, w, h, img)
+    write_png(path, w * scale, h * scale, scale_rows(img, scale))
+
+
+# ---------------------------------------------------------- screenshots
+def convert_screenshots(src_dir, dst_dir, scale):
+    """Converts every .ppm in src_dir (the tour's output) to a PNG in dst_dir."""
+    names = sorted(n for n in os.listdir(src_dir) if n.lower().endswith(".ppm"))
+    if not names:
+        raise AssetError("%s: no .ppm screenshots (run make tour first)" % src_dir)
+    os.makedirs(dst_dir, exist_ok=True)
+    for n in names:
+        w, h, rows = read_ppm(os.path.join(src_dir, n))
+        write_png(os.path.join(dst_dir, n[:-4] + ".png"), w * scale, h * scale, scale_rows(rows, scale))
+    return names
 
 
 # ---------------------------------------------------------------- driver
@@ -491,6 +543,12 @@ def cmd_preview(args):
     return 0
 
 
+def cmd_screenshots(args):
+    names = convert_screenshots(args.src, args.dst, max(1, args.scale))
+    print("%d screenshots -> %s (x%d)" % (len(names), args.dst, max(1, args.scale)))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="RETRO GRIDIRON 32 asset converter")
     sub = ap.add_subparsers(dest="cmd")
@@ -504,12 +562,17 @@ def main(argv=None):
     pp = sub.add_parser("preview", help="render a team colour sheet")
     pp.add_argument("output")
     pp.add_argument("--scale", type=int, default=2)
+    ps = sub.add_parser("screenshots", help="convert the tour's PPM screenshots to PNG")
+    ps.add_argument("src", help="folder of .ppm files (build/tour)")
+    ps.add_argument("dst", help="output folder")
+    ps.add_argument("--scale", type=int, default=2, help="pixel scale (default 2: 640x480)")
     args = ap.parse_args(argv)
     if not args.cmd:
         ap.print_help()
         return 2
     try:
-        return {"build": cmd_build, "check": cmd_check, "image": cmd_image, "preview": cmd_preview}[args.cmd](args)
+        return {"build": cmd_build, "check": cmd_check, "image": cmd_image, "preview": cmd_preview,
+                "screenshots": cmd_screenshots}[args.cmd](args)
     except AssetError as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

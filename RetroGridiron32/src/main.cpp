@@ -61,13 +61,12 @@ int main(int argc, char** argv) {
     (void)argc;
 #endif
 
-    uint32_t last = plat::micros();
+    plat::FrameClock clock;
+    clock.step(plat::micros(), plat::precise_timer());
     long frames = 0;
     while (!app::quit && !plat::quit_requested()) {
         input::poll();
-        uint32_t now = plat::micros();
-        float measured = (now - last) / 1000000.0f;
-        last = now;
+        float measured = clock.step(plat::micros(), plat::precise_timer());
         float dt = rg_clamp(measured, 0.001f, 0.25f);   // the simulation's safe range
         ui::begin_frame(dt);
         app::frame(dt, measured);

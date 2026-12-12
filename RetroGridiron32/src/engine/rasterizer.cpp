@@ -118,6 +118,9 @@ void zrect(int x0, int y0, int x1, int y1, uint16_t depth, uint16_t col) {
     if (y0 < vp_y0) y0 = vp_y0;
     if (x1 > vp_x1) x1 = vp_x1;
     if (y1 > vp_y1) y1 = vp_y1;
+    if (x1 <= x0 || y1 <= y0) return;
+    stats.rects++;
+    stats.pixels += (uint32_t)((x1 - x0) * (y1 - y0));
     for (int y = y0; y < y1; y++) {
         uint16_t* row = gfx::fb + y * SCREEN_W;
         uint16_t* zr = gfx::zb + y * SCREEN_W;
@@ -130,6 +133,9 @@ void zrect_nowrite(int x0, int y0, int x1, int y1, uint16_t depth, uint16_t col)
     if (y0 < vp_y0) y0 = vp_y0;
     if (x1 > vp_x1) x1 = vp_x1;
     if (y1 > vp_y1) y1 = vp_y1;
+    if (x1 <= x0 || y1 <= y0) return;
+    stats.rects++;
+    stats.pixels += (uint32_t)((x1 - x0) * (y1 - y0));
     for (int y = y0; y < y1; y++) {
         uint16_t* row = gfx::fb + y * SCREEN_W;
         uint16_t* zr = gfx::zb + y * SCREEN_W;

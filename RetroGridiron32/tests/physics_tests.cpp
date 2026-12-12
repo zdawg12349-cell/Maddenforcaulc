@@ -228,4 +228,69 @@ TEST(speed_ratings_map_to_realistic_top_speeds) {
     CHECK(hi < 10.0f);
 }
 
+// --------------------------------------------------------------- timing
+// The calculator clock: the SP804 timer counts at 32768 Hz and the main loop
+// turns ticks into microseconds; the 1 Hz RTC is the fallback.
+TEST(timer_ticks_convert_exactly_without_overflow) {
+    uint32_t frac = 0;
+    CHECK_EQ(plat::ticks32k_to_us(32768, &frac), 1000000);
+    CHECK_EQ(frac, 0);
+    // one tick at a time loses nothing to rounding
+    uint32_t total = 0;
+    for (int i = 0; i < 32768; i++) total += plat::ticks32k_to_us(1, &frac);
+    CHECK_EQ(total, 1000000);
+    CHECK_EQ(frac, 0);
+    // a 30-minute gap (e.g. a long blocking operation) does not wrap
+    CHECK_EQ(plat::ticks32k_to_us(30u * 60u * 32768u, &frac), 1800000000);
+    // arbitrary splits add up to the same time as one big step
+    Rng rng(41);
+    uint32_t ticks = 0, sum = 0;
+    frac = 0;
+    for (int i = 0; i < 5000; i++) {
+        uint32_t t = (uint32_t)rng.range(0, 3000);
+        ticks += t;
+        sum += plat::ticks32k_to_us(t, &frac);
+    }
+    uint32_t frac2 = 0;
+    CHECK_EQ(sum, plat::ticks32k_to_us(ticks, &frac2));
+    CHECK_EQ(frac, frac2);
+}
+
+TEST(frame_clock_with_precise_timer_reports_real_frame_times) {
+    plat::FrameClock c;
+    c.step(5000000, true);
+    CHECK_NEAR(c.step(5033333, true), 0.033333, 1e-6);
+    CHECK_NEAR(c.step(5133333, true), 0.1, 1e-6);
+    CHECK_NEAR(c.step(5133333, true), 0.0, 1e-9);
+    CHECK_NEAR(c.step(5133333 + 2000000, true), 2.0, 1e-6);   // unclamped: the loop clamps for the sim
+}
+
+TEST(frame_clock_averages_the_one_hertz_fallback) {
+    // 25 frames per second, but the clock only moves once per second
+    plat::FrameClock c;
+    uint32_t now = 7000000;
+    c.step(now, false);
+    float first = c.step(now, false);
+    CHECK(first > 0.001f && first <= 0.25f);                // a sane guess before the first tick
+    double sim_time = 0;
+    for (int sec = 0; sec < 6; sec++) {
+        for (int f = 0; f < 25; f++) {
+            if (f == 24) now += 1000000;                      // the RTC ticks during this frame
+            float dt = c.step(now, false);
+            CHECK(dt > 0.001f && dt < 0.25f);                 // never 0 and never a 1-second jump
+            if (sec >= 2) sim_time += dt;
+        }
+    }
+    // the average lags one second; once settled every frame gets 1/25 s,
+    // so 4 s of frames = 4 s of game time
+    CHECK_NEAR(sim_time, 4.0, 1e-3);
+    CHECK_NEAR(c.avg_s, 0.04, 1e-4);
+    // slowing to 10 frames per second is picked up at the next tick
+    for (int f = 0; f < 10; f++) {
+        if (f == 9) now += 1000000;
+        c.step(now, false);
+    }
+    CHECK_NEAR(c.avg_s, 0.1, 1e-4);
+}
+
 RG_TEST_MAIN("physics_tests")

@@ -14,6 +14,7 @@
 #   make assets     regenerates src/teams/teams_data.inc and src/platform/font_data.inc from
 #                   assets/ (python3 tools/asset_converter.py build); run after editing assets
 #   make check-assets  validates assets/ and fails if a generated file is out of date
+#   make screenshots   runs the tour and saves its screens as PNGs in screenshots/
 #   make zip        source archive -> dist/RetroGridiron32-src.zip
 #   make clean      removes build/ output and dist/RetroGridiron32.tns
 #
@@ -63,7 +64,7 @@ HOST_OBJS  := $(patsubst src/%.cpp,$(HOST_DIR)/obj/%.o,$(LIB_SRCS))
 PYTHON     ?= python3
 
 .PHONY: all release debug test host tour bench zip clean check-sdk test-arm tour-arm check-armv5 \
-        assets check-assets test-tools
+        assets check-assets test-tools screenshots
 
 all: release
 
@@ -142,6 +143,10 @@ check-assets:
 
 test-tools:
 	$(PYTHON) tests/asset_converter_tests.py
+
+# the tour's 48 screens as 640x480 PNGs for the documentation
+screenshots: tour
+	$(PYTHON) tools/asset_converter.py screenshots build/tour screenshots --scale 2
 
 build/tools/tour: tools/tour.cpp $(patsubst src/%.cpp,build/host/obj/%.o,$(LIB_SRCS))
 	@mkdir -p build/tools

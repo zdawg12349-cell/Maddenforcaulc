@@ -704,7 +704,7 @@ void scr_memory(bool enter) {
     snprintf(b, sizeof b, "CROWD %d PEOPLE (LIMIT 1 MB)", stadium::crowd_count());
     text(20, 160, b, col::lgray);
     text(20, 176, "STORAGE: A SHORT WRITE IS REPORTED AS", col::lgray);
-    text(20, 186, "'STORAGE FULL' AND THE OLD SAVE IS KEPT.", col::lgray);
+    text(20, 186, "'NOT ENOUGH STORAGE'; THE OLD SAVE IS KEPT.", col::lgray);
     ui::footer("ENTER MEASURE AGAIN  ESC BACK");
 }
 
@@ -715,7 +715,9 @@ void scr_memory(bool enter) {
 // frames at LOW, MEDIUM and HIGH quality while cycling cameras, and reports
 // measured frame times. Nothing here is estimated: the numbers are what the
 // device measured.
-struct BenchResult { float avg_fps, min_fps, avg_ms, max_ms, render_ms, sim_ms; int frames; };
+// Workload per frame (triangles, rectangles, pixels) depends only on the fixed
+// game and the quality level, so it is the same on every device.
+struct BenchResult { float avg_fps, min_fps, avg_ms, max_ms, render_ms, sim_ms, tris, rects, kpix; int frames; };
 static BenchResult s_bench[3];
 static bool s_bench_done;
 
@@ -727,14 +729,15 @@ void bench_report(char* out, size_t n) {
     static const char* q[3] = {"LOW", "MEDIUM", "HIGH"};
     for (int i = 0; i < 3 && k < n; i++) {
         const BenchResult& r = s_bench[i];
-        k += (size_t)snprintf(out + k, n - k, "%-6s frames %d  avg %.1f fps (%.2f ms)  worst %.1f fps (%.2f ms)  3D %.2f ms  sim %.2f ms\n", q[i],
-                              r.frames, r.avg_fps, r.avg_ms, r.min_fps, r.max_ms, r.render_ms, r.sim_ms);
+        k += (size_t)snprintf(out + k, n - k, "%-6s frames %d  avg %.1f fps (%.2f ms)  worst %.1f fps (%.2f ms)  3D %.2f ms  sim %.2f ms"
+                              "  per frame: %.0f tris %.0f rects %.1fK pixels\n", q[i],
+                              r.frames, r.avg_fps, r.avg_ms, r.min_fps, r.max_ms, r.render_ms, r.sim_ms, r.tris, r.rects, r.kpix);
     }
 }
 
 void scr_bench(bool enter) {
     static int stage, frame;
-    static double sum_ms, sum_r, sum_s;
+    static double sum_ms, sum_r, sum_s, sum_tris, sum_rects, sum_pix;
     static float max_ms, last_ms;
     static uint32_t prev_start;
     static int prev_quality;
@@ -762,10 +765,16 @@ void scr_bench(bool enter) {
             snprintf(b, sizeof b, "%-7s  %6.1f  %6.1f  %6.1f  %6.1f", q[i], r.avg_fps, r.min_fps, r.render_ms, r.sim_ms);
             text(16, 56 + i * 14, b, col::white);
         }
+        text(16, 104, "PER FRAME  TRIANGLES  RECTS  PIXELS", col::gold);
+        for (int i = 0; i < 3; i++) {
+            const BenchResult& r = s_bench[i];
+            snprintf(b, sizeof b, "%-7s  %9.0f  %5.0f  %5.1fK", q[i], r.tris, r.rects, r.kpix);
+            text(16, 118 + i * 12, b, col::white);
+        }
         snprintf(b, sizeof b, "%d FRAMES PER LEVEL, TIMER: %s", FRAMES, plat::time_source());
-        text(16, 110, b, col::lgray);
-        text(16, 124, plat::is_calculator() ? "MEASURED ON THIS CALCULATOR" : "MEASURED ON THE HOST PC (NOT A CX II RESULT)", col::lgray);
-        text(16, 138, "SAVED TO RG32_BENCH.TXT", col::lgray);
+        text(16, 160, b, col::lgray);
+        text(16, 172, plat::is_calculator() ? "MEASURED ON THIS CALCULATOR" : "MEASURED ON THE HOST PC (NOT A CX II RESULT)", col::lgray);
+        text(16, 184, "SAVED TO RG32_BENCH.TXT", col::lgray);
         ui::footer("ENTER RUN AGAIN  ESC BACK");
         if (ui::ok()) app::go(SC_BENCH);
         return;
@@ -801,7 +810,7 @@ void scr_bench(bool enter) {
         // skip the coin toss / opening kickoff so the measured frames show scrimmage plays
         for (int i = 0; i < 30 * 20; i++) { g_match.input_fresh = false; g_match.update(SIM_DT); }
         frame = 0;
-        sum_ms = sum_r = sum_s = 0;
+        sum_ms = sum_r = sum_s = sum_tris = sum_rects = sum_pix = 0;
         max_ms = last_ms = 0;
     }
     // camera cycle: broadcast, sideline, overview, running
@@ -812,8 +821,12 @@ void scr_bench(bool enter) {
     g_match.input_fresh = false;
     g_match.update(SIM_DT);
     uint32_t t1 = plat::micros();
+    rast::reset_stats();
     g_match.render();
     uint32_t t2 = plat::micros();
+    sum_tris += rast::stats.tris_drawn;
+    sum_rects += rast::stats.rects;
+    sum_pix += rast::stats.pixels;
     hud::scoreboard(g_match);
     // Whole-frame time = start of this frame to start of the previous one, so it
     // includes present() and the main loop. Measured here rather than taken from
@@ -844,12 +857,15 @@ void scr_bench(bool enter) {
         r.min_fps = max_ms > 0 ? 1000.0f / max_ms : 0;
         r.render_ms = (float)(sum_r / FRAMES);
         r.sim_ms = (float)(sum_s / FRAMES);
+        r.tris = (float)(sum_tris / FRAMES);
+        r.rects = (float)(sum_rects / FRAMES);
+        r.kpix = (float)(sum_pix / FRAMES / 1000.0);
         stage++;
         frame = -1;
         if (stage >= 3) {
             s_bench_done = true;
             app::set_quality(prev_quality);
-            static char rep[512];
+            static char rep[1024];
             bench_report(rep, sizeof rep);
             char path[128];
             plat::data_path(path, sizeof path, "RG32_bench.txt");

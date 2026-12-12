@@ -19,6 +19,24 @@ bool precise_timer();
 // Show a 320x240 RGB565 frame.
 void present(const uint16_t* fb);
 
+// 32768 Hz timer ticks -> microseconds without 32-bit overflow for any gap up
+// to ~71 minutes. *frac carries the sub-microsecond remainder (0..511) between
+// calls so no time is lost to rounding.
+uint32_t ticks32k_to_us(uint32_t ticks, uint32_t* frac);
+
+// Main-loop frame timing. With a precise timer a frame lasts the time since the
+// previous frame. With only the 1 Hz RTC (fallback), frame times would read 0
+// most frames and a whole second once per second, so instead each frame gets
+// the average frame time of the last completed second.
+struct FrameClock {
+    uint32_t last_us, mark_us;
+    int frames;
+    float avg_s;
+    bool started;
+    FrameClock() : last_us(0), mark_us(0), frames(0), avg_s(1.0f / 20.0f), started(false) {}
+    float step(uint32_t now_us, bool precise);   // seconds for the frame that just ended
+};
+
 // Free heap estimate (bytes) by probing malloc with a binary search.
 // Only called on demand (memory screen / startup), never per frame.
 uint32_t probe_free_heap(uint32_t cap_bytes);

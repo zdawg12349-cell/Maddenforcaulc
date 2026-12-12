@@ -11,8 +11,10 @@ struct SV {
     int32_t z;      // Q12 depth (0 .. 65535<<12)
 };
 
+// Work done since reset_stats(): triangles submitted / rasterised, depth-tested
+// rectangles (crowd, billboards) and pixels tested (triangles + rectangles).
 struct Stats {
-    uint32_t tris_in, tris_drawn, pixels;
+    uint32_t tris_in, tris_drawn, rects, pixels;
 };
 extern Stats stats;
 extern int vp_x0, vp_y0, vp_x1, vp_y1;   // viewport/scissor [x0,x1) x [y0,y1)

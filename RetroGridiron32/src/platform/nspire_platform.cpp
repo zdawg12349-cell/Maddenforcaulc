@@ -65,13 +65,10 @@ uint32_t micros() {
         uint32_t raw = *T2_VALUE;
         uint32_t ticks = s_last_raw - raw;   // down counter
         s_last_raw = raw;
-        // 32768 Hz -> microseconds: us = ticks * 1e6 / 32768 = ticks * 15625 / 512
-        uint32_t num = ticks * 15625u + s_frac;
-        s_accum_us += num >> 9;
-        s_frac = num & 511u;
+        s_accum_us += ticks32k_to_us(ticks, &s_frac);
         return s_accum_us;
     }
-    // RTC fallback: 1 second resolution; callers smooth it (see App timing)
+    // RTC fallback: 1 second resolution; the main loop's FrameClock averages it
     time_t now = time(NULL);
     if (now != s_rtc_last) { s_rtc_us += (uint32_t)(now - s_rtc_last) * 1000000u; s_rtc_last = now; }
     return s_rtc_us;
@@ -168,6 +165,33 @@ bool host_save_ppm(const char* path, const uint16_t* fb) {
 #endif
 
 namespace plat {
+uint32_t ticks32k_to_us(uint32_t ticks, uint32_t* frac) {
+    // us = ticks * 1e6 / 32768 = ticks * 15625 / 512, split so that nothing
+    // overflows: whole 512-tick blocks are exactly 15625 us each.
+    uint32_t num = (ticks & 511u) * 15625u + *frac;    // < 8,000,512
+    *frac = num & 511u;
+    return (ticks >> 9) * 15625u + (num >> 9);
+}
+
+float FrameClock::step(uint32_t now_us, bool precise) {
+    if (!started) {
+        started = true;
+        last_us = mark_us = now_us;
+        frames = 0;
+        return avg_s;
+    }
+    float dt = (now_us - last_us) / 1000000.0f;
+    last_us = now_us;
+    if (precise) return dt;
+    frames++;
+    if (now_us != mark_us) {                    // the RTC ticked: average the last second(s)
+        avg_s = (now_us - mark_us) / 1000000.0f / (float)frames;
+        mark_us = now_us;
+        frames = 0;
+    }
+    return avg_s;
+}
+
 uint32_t probe_free_heap(uint32_t cap_bytes) {
     // Binary search the largest single block we can allocate (64 KB granularity).
     uint32_t lo = 0, hi = cap_bytes;
