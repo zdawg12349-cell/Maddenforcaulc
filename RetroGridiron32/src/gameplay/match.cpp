@@ -7,20 +7,6 @@
 Match g_match;
 static Player s_dummy;
 
-static int body_for_pos(int pos) {
-    switch (pos) {
-    case P_QB: return BT_QB;
-    case P_HB: case P_FB: return BT_RB;
-    case P_WR: return BT_WR;
-    case P_TE: return BT_TE;
-    case P_DE: case P_DT: return BT_DL;
-    case P_OLB: case P_MLB: return BT_LB;
-    case P_CB: case P_FS: case P_SS: return BT_DB;
-    case P_K: case P_P: return BT_K;
-    default: return BT_OL;
-    }
-}
-
 static inline float A(const FieldPlayer& f, int a) { return (float)f.P->a[a]; }
 static inline float dist2(const Vec2& a, const Vec2& b) { return (a - b).len2(); }
 
@@ -136,6 +122,42 @@ void Match::submit_call(const PlayCall& c) {
         call.def_flip = c.def_flip;
         s_def_ready = true;
     }
+}
+
+bool Match::can_audible() const {
+    if (phase != MP_PRESNAP || cpu_only || cfg.user_team < 0 || audibles >= 3) return false;
+    if (gs.phase != PH_PLAY && gs.phase != PH_PAT) return false;
+    return call.kind == CALL_PLAY || call.kind == CALL_2PT;
+}
+
+bool Match::audible(const PlayCall& c) {
+    if (!can_audible()) return false;
+    bool off = cfg.user_team == off_team;
+    if (off) {
+        if (c.off_play < 0 || c.off_play >= num_off_plays()) return false;
+        call.off_play = c.off_play;
+        call.flip = c.flip;
+    } else {
+        if (c.def_play < 0 || c.def_play >= num_def_plays()) return false;
+        call.def_play = c.def_play;
+        call.def_flip = c.def_flip;
+    }
+    setup_scrimmage();
+    // the whole unit shifts into the new alignment
+    for (int i = 0; i < NFP; i++) {
+        FieldPlayer& f = fp[i];
+        f.p = f.anchor;
+        f.v = Vec2(0, 0);
+        f.st = S_SET;
+        f.face = is_offense(i) ? (dir > 0 ? 0.0f : RG_PI) : (dir > 0 ? RG_PI : 0.0f);
+    }
+    user_idx = -1;
+    if (off) user_idx = 0;
+    else pick_user_player(true);
+    for (int i = 0; i < NFP; i++) fp[i].user = i == user_idx;
+    audibles++;
+    notify(N_NONE, off ? "AUDIBLE" : "DEFENSIVE AUDIBLE", off ? g_off_plays[call.off_play].name : g_def_plays[call.def_play].name);
+    return true;
 }
 
 void Match::cpu_call(int side, PlayCall& c) {
@@ -617,6 +639,9 @@ void Match::pick_user_player(bool nearest_ball) {
 // --------------------------------------------------------------- update
 void Match::update(float dt) {
     frame++;
+    // time of possession: every second the game clock runs belongs to the team with the ball
+    float clock0 = gs.clock;
+    int qtr0 = gs.quarter, poss0 = gs.possession;
     for (int i = 0; i < 3; i++) if (notes[i].t > 0) notes[i].t -= dt;
     if (user_switch_cool > 0) user_switch_cool -= dt;
     switch (phase) {
@@ -690,6 +715,13 @@ void Match::update(float dt) {
         }
         break;
     default: break;
+    }
+    if (gs.quarter == qtr0 && gs.clock < clock0 && poss0 >= 0 && poss0 < 2) {
+        top_acc[poss0] += clock0 - gs.clock;
+        stats.t[poss0].top_s = (int16_t)(top_acc[poss0] + 0.5f);
+    } else if (gs.quarter != qtr0 && poss0 >= 0 && poss0 < 2) {
+        top_acc[poss0] += clock0;   // the period ran out
+        stats.t[poss0].top_s = (int16_t)(top_acc[poss0] + 0.5f);
     }
     update_refs(dt);
     update_anim(dt);
@@ -1178,6 +1210,8 @@ void Match::engagements(float dt) {
             B.v = D.v;
             continue;
         }
+        // each pair is resolved once, from the blocker's side
+        if (!B.blocker) continue;
         bool pass = !is_run_play && !handed_off && carrier == qb;
         // where the defender wants to go
         Vec2 goal;
@@ -1204,7 +1238,13 @@ void Match::engagements(float dt) {
         if (!pass && carrier >= 0 && carrier != qb && (fp[carrier].p - D.p).len() < 2.0f) rate += 0.7f;   // shed to make the play
         if (!pass && D.body != BT_DL && D.body != BT_OL) rate *= 2.0f;   // backers and DBs slip a climbing lineman
         D.shed += rg_max(0.0f, rate) * dt;
-        B.eng_cool += 0;
+        // a dominant blocker drives the defender off the ball and can put him on the ground
+        if (!is_kick || kick_live) {
+            float win = (pass ? 0.02f : 0.12f) - diff * (pass ? 0.008f : 0.012f) + rng.frange(-0.04f, 0.04f);
+            if (helpers >= 2) win += 0.25f;
+            if (pass_thrown || D.shed > 0.6f) win = 0;
+            B.drive += rg_max(0.0f, win) * dt;
+        }
         // holding: a beaten blocker grabs
         if (D.shed > 0.72f && !B.holding && cfg.pen_freq > 0 && !is_kick) {
             // only a hold that springs the play is called: the beaten defender is near the ball
@@ -1246,6 +1286,23 @@ void Match::engagements(float dt) {
             if (rng.unit() < chance) D.shed = 1.0f;
             else D.shed = rg_max(0.0f, D.shed - 0.15f);
         }
+        if (B.drive >= 1.0f && D.shed < 0.6f) {
+            // pancake: the defender goes down, the blocker looks for more work
+            D.st = S_STUMBLE;
+            D.st_t = pass ? 0.45f : 0.7f;
+            D.eng = -1;
+            D.v = n * 1.5f;
+            D.eng_cool = 0.9f;
+            for (int k = 0; k < NFP; k++)
+                if (fp[k].eng == d) {
+                    fp[k].eng = -1;
+                    fp[k].st = S_NORMAL;
+                    fp[k].eng_cool = 0.5f;
+                    fp[k].drive = 0;
+                    fp[k].last_eng = (int8_t)d;
+                }
+            continue;
+        }
         if (D.shed >= 1.0f) {
             // shed: defender breaks free
             D.st = S_NORMAL;
@@ -1274,12 +1331,16 @@ void engage(Match& m, int b, int d) {
         // double team
         B.eng = (int8_t)d;
         B.st = S_ENGAGED;
+        B.blocker = false;     // a helper follows the primary blocker
         return;
     }
     B.eng = (int8_t)d;
     D.eng = (int8_t)b;
     B.st = D.st = S_ENGAGED;
+    B.blocker = true;
+    D.blocker = false;
     D.shed = 0;
+    B.drive = 0;
     B.holding = false;
 }
 
@@ -1910,8 +1971,6 @@ void Match::apply_result() {
             notify(N_INJURY, b, "OUT FOR THE GAME");
         }
     }
-    // time of possession
-    stats.t[off].top_s += (int16_t)(play_t + 0.5f);
     // next ball spot: between the hashes
     if (carrier >= 0 || out.end == END_OOB || out.end == END_DOWN) {
         float y = out.end == END_OOB || carrier < 0 ? ball.p.y : fp[carrier].p.y;
@@ -1959,6 +2018,7 @@ void Match::stats_play_end() {
         if (sacked_flag) {
             if (qs) qs->sacked++;
             T.sacks_allowed++;
+            T.pass_yds += (int16_t)g;    // team passing yards are net of sacks
             T.total_yds += (int16_t)g;
             return;
         }

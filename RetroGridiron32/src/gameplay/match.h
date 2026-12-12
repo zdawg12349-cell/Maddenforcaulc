@@ -12,6 +12,8 @@
 #include "../entities/player.h"
 #include "../engine/camera.h"
 
+#define MATCH_VIEW_H 222         // 3D view height: the bottom strip belongs to the scoreboard
+
 #define NFP 22
 #define OFF0 0      // indices 0..10: team with the ball at the snap (kicking team on kickoffs)
 #define DEF0 11     // indices 11..21: the other team
@@ -43,6 +45,8 @@ struct FieldPlayer {
     float eng_cool;              // cannot engage again until 0
     int8_t last_eng;
     bool holding;
+    bool blocker;                // owns the engagement (the player who threw the block)
+    float drive;                 // blocker's drive progress 0..1: at 1 the defender is put on the ground
     // routes
     uint8_t route, wp, nwp;
     Vec2 wps[4];
@@ -206,6 +210,7 @@ struct Match {
     // fatigue per team roster index
     float stamina[2][ROSTER_MAX];
     uint8_t injured[2][ROSTER_MAX];
+    float top_acc[2];            // time of possession, seconds
     // notifications
     Notice notes[3];
     int nnotes;
@@ -232,6 +237,8 @@ struct Match {
     int user_side_call() const;            // 0 offense, 1 defense, -1 none
     void cpu_call(int side, PlayCall& c);
     bool call_timeout(int team);
+    bool can_audible() const;              // user may change the play at the line now
+    bool audible(const PlayCall& c);       // offense: off_play/flip, defense: def_play/def_flip
     void notify(int kind, const char* text, const char* sub = 0);
     int user_team() const { return cfg.user_team; }
     const Player& player(int idx) const { return *fp[idx].P; }

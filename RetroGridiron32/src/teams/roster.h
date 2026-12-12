@@ -74,6 +74,7 @@ bool pos_is_db(int pos);
 
 void league_generate(League& L, uint32_t seed);
 void roster_sort_depth(League& L, int team);           // auto depth chart by OVR
+void roster_merge_depth(League& L, int team);          // keep a custom chart, fill gaps / drop departed players
 void roster_add(League& L, int team, uint16_t pid);
 void roster_remove(League& L, int team, uint16_t pid);
 uint16_t generate_player(League& L, Rng& rng, int pos, int tier, int team, int age);
@@ -83,6 +84,7 @@ int team_def_rating(const League& L, int team);
 int unit_rating(const League& L, int team, int unit);   // 0 QB 1 RB 2 WR 3 TE 4 OL 5 DL 6 LB 7 DB 8 K
 int roster_count_pos(const League& L, int team, int pos);
 void league_compact(League& L);           // drop retired players, remap ids
+void player_fix_number(League& L, int team, uint16_t pid, Rng& rng);   // new jersey number on a clash
 int depth_player(const League& L, int team, int pos, int idx);   // -1 if none
 extern const char* const g_first_names[];
 extern const char* const g_last_names[];

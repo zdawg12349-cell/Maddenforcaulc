@@ -320,37 +320,76 @@ static const int8_t s_fallback[P_COUNT][4] = {
     /*P*/ {P_K, -1, -1, -1},
 };
 
+// Depth candidates for one position, best first: primary position by OVR,
+// then fallback positions by rating at this spot. Injured players stay on
+// the chart (depth_player() skips them) so they return when healthy.
+static int depth_candidates(const League& L, int team, int pos, int* cand) {
+    const TeamRoster& r = L.rosters[team];
+    int score[ROSTER_MAX], n = 0;
+    for (int i = 0; i < r.count; i++) {
+        const Player& p = L.players[r.ids[i]];
+        int s = -1;
+        if (p.pos == pos) s = 1000 + p.ovr;
+        else
+            for (int f = 0; f < 4; f++)
+                if (s_fallback[pos][f] == p.pos) { s = ovr_at(p, pos) - 10 * f; break; }
+        if (s < 0) continue;
+        if (p.injury) s -= 2000;      // healthy players ahead of injured ones
+        cand[n] = r.ids[i];
+        score[n] = s;
+        n++;
+    }
+    for (int i = 1; i < n; i++)
+        for (int j = i; j > 0 && score[j] > score[j - 1]; j--) {
+            rg_swap(score[j], score[j - 1]);
+            rg_swap(cand[j], cand[j - 1]);
+        }
+    return n;
+}
+
+void roster_merge_depth(League& L, int team) {
+    TeamRoster& r = L.rosters[team];
+    for (int pos = 0; pos < P_COUNT; pos++) {
+        uint16_t keep[DEPTH_N];
+        int nk = 0;
+        // keep the user's order for players still on the roster
+        for (int d = 0; d < DEPTH_N; d++) {
+            uint16_t id = r.depth[pos][d];
+            if (id == 0xFFFF || id >= L.nplayers || L.players[id].team != team) continue;
+            bool dup = false;
+            for (int k = 0; k < nk; k++) if (keep[k] == id) dup = true;
+            if (!dup) keep[nk++] = id;
+        }
+        int cand[ROSTER_MAX];
+        int n = depth_candidates(L, team, pos, cand);
+        for (int i = 0; i < n && nk < DEPTH_N; i++) {
+            bool listed = false;
+            for (int k = 0; k < nk; k++) if (keep[k] == cand[i]) listed = true;
+            if (!listed) keep[nk++] = (uint16_t)cand[i];
+        }
+        for (int d = 0; d < DEPTH_N; d++) r.depth[pos][d] = d < nk ? keep[d] : 0xFFFF;
+    }
+}
+
 void roster_sort_depth(League& L, int team) {
     TeamRoster& r = L.rosters[team];
     for (int pos = 0; pos < P_COUNT; pos++) {
-        // candidates: primary position first (by OVR), then fallbacks by rating at this spot
-        int cand[ROSTER_MAX], score[ROSTER_MAX], n = 0;
-        for (int i = 0; i < r.count; i++) {
-            const Player& p = L.players[r.ids[i]];
-            if (p.injury) continue;
-            int s = -1;
-            if (p.pos == pos) s = 1000 + p.ovr;
-            else
-                for (int f = 0; f < 4; f++)
-                    if (s_fallback[pos][f] == p.pos) { s = ovr_at(p, pos) - 10 * f; break; }
-            if (s < 0) continue;
-            cand[n] = r.ids[i];
-            score[n] = s;
-            n++;
-        }
-        for (int i = 1; i < n; i++)
-            for (int j = i; j > 0 && score[j] > score[j - 1]; j--) {
-                rg_swap(score[j], score[j - 1]);
-                rg_swap(cand[j], cand[j - 1]);
-            }
+        int cand[ROSTER_MAX];
+        int n = depth_candidates(L, team, pos, cand);
         for (int d = 0; d < DEPTH_N; d++) r.depth[pos][d] = d < n ? (uint16_t)cand[d] : 0xFFFF;
     }
 }
 
 int depth_player(const League& L, int team, int pos, int idx) {
     if (team < 0 || team >= NUM_TEAMS || pos < 0 || pos >= P_COUNT || idx < 0 || idx >= DEPTH_N) return -1;
-    uint16_t id = L.rosters[team].depth[pos][idx];
-    return id == 0xFFFF || id >= L.nplayers ? -1 : id;
+    // the idx-th healthy player on the chart (injured players are skipped)
+    int n = 0;
+    for (int d = 0; d < DEPTH_N; d++) {
+        uint16_t id = L.rosters[team].depth[pos][d];
+        if (id == 0xFFFF || id >= L.nplayers || L.players[id].injury) continue;
+        if (n++ == idx) return id;
+    }
+    return -1;
 }
 
 static int dp_ovr(const League& L, int team, int pos, int idx) {
@@ -444,4 +483,13 @@ void league_compact(League& L) {
             for (int d = 0; d < DEPTH_N; d++)
                 if (r.depth[p][d] != 0xFFFF) r.depth[p][d] = remap[r.depth[p][d]];
     }
+}
+
+void player_fix_number(League& L, int team, uint16_t pid, Rng& rng) {
+    if (team < 0 || team >= NUM_TEAMS || pid >= L.nplayers) return;
+    const TeamRoster& r = L.rosters[team];
+    bool clash = false;
+    for (int i = 0; i < r.count; i++)
+        if (r.ids[i] != pid && L.players[r.ids[i]].number == L.players[pid].number) clash = true;
+    if (clash) L.players[pid].number = (uint8_t)pick_number(L, team, L.players[pid].pos, rng);
 }

@@ -353,7 +353,11 @@ static bool section_visible(const Section& sc) {
     return rg_abs(c.x) <= kz && rg_abs(c.y) <= kzv;
 }
 
+static bool s_crowd_on = true;
+void set_crowd(bool on) { s_crowd_on = on; }
+
 void draw_crowd() {
+    if (!s_crowd_on) return;
     int step = r3d::quality >= 2 ? 1 : (r3d::quality == 1 ? 1 : 2);
     int t = (int)(s_time * 6.0f);
     bool cheer = s_excite > 0.35f;

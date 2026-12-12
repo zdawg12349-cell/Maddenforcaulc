@@ -22,6 +22,7 @@ struct CharacterVisual {
 };
 
 void characters_init();
+int body_for_pos(int pos);       // league position (Pos) -> BodyType
 void draw_character(CharacterVisual& v);
 // position of the right hand without drawing (for ball attachment of off-screen carriers)
 Vec3f character_hand_pos(const CharacterVisual& v);

@@ -53,13 +53,14 @@ static void read_hw(bool* st) {
     st[K_ENTER] = ks[SDL_SCANCODE_RETURN]; st[K_ESC] = ks[SDL_SCANCODE_ESCAPE];
     st[K_TAB] = ks[SDL_SCANCODE_TAB]; st[K_CTRL] = ks[SDL_SCANCODE_LCTRL];
     st[K_SHIFT] = ks[SDL_SCANCODE_LSHIFT]; st[K_DEL] = ks[SDL_SCANCODE_BACKSPACE];
-    st[K_VAR] = ks[SDL_SCANCODE_V] && 0; st[K_MENU] = ks[SDL_SCANCODE_F1]; st[K_DOC] = ks[SDL_SCANCODE_F2];
-    st[K_SCRATCH] = ks[SDL_SCANCODE_F3];
-    st[K_VAR] = ks[SDL_SCANCODE_F4];
-    for (int i = 0; i < 10; i++) st[K_0 + i] = ks[SDL_SCANCODE_0 + (i == 0 ? 9 : i - 1)];
+    // calculator keys without a PC equivalent: F1 menu, F2 doc, F3 scratchpad, F4 var
+    st[K_MENU] = ks[SDL_SCANCODE_F1]; st[K_DOC] = ks[SDL_SCANCODE_F2];
+    st[K_SCRATCH] = ks[SDL_SCANCODE_F3]; st[K_VAR] = ks[SDL_SCANCODE_F4];
+    // SDL scancodes run 1..9 then 0 (SDL_SCANCODE_1 .. SDL_SCANCODE_0)
+    for (int i = 0; i < 10; i++) st[K_0 + i] = ks[i == 0 ? SDL_SCANCODE_0 : SDL_SCANCODE_1 + (i - 1)];
     st[K_PERIOD] = ks[SDL_SCANCODE_PERIOD]; st[K_MINUS] = ks[SDL_SCANCODE_MINUS];
     st[K_PLUS] = ks[SDL_SCANCODE_EQUALS];
-    for (int i = 0; i < 26; i++) st[K_A + i] = ks[SDL_SCANCODE_A + i] && i != ('V' - 'A');
+    for (int i = 0; i < 26; i++) st[K_A + i] = ks[SDL_SCANCODE_A + i];
     st[K_SPACE] = ks[SDL_SCANCODE_SPACE];
 }
 #else

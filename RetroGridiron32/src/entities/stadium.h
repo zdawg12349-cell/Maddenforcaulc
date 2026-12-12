@@ -19,6 +19,7 @@ void init(const StadiumStyle& st, uint32_t seed);
 size_t crowd_memory_bytes();
 int crowd_count();
 void set_excitement(float e);     // 0..1, crowd cheering
+void set_crowd(bool on);          // crowd sprites on/off (setting)
 void update(float dt);
 
 void draw_sky_ground();           // clears colour (sky/apron) and depth

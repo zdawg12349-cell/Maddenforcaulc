@@ -6,7 +6,6 @@
 #include "../platform/display.h"
 #include "../platform/input.h"
 
-#define MATCH_VIEW_H 222        // the bottom strip belongs to the scoreboard
 
 static float s_pose_dt;         // simulation time not yet applied to poses
 
@@ -350,11 +349,16 @@ void Match::render() {
     if (icons) {
         for (int i = 6; i <= 10; i++) {
             FieldPlayer& f = fp[i];
-            if (!f.rec_key || !head_ok[i]) continue;
+            if (!f.rec_key) continue;
             if (phase == MP_LIVE && f.job != J_ROUTE && f.job != J_BLOCK_RELEASE) continue;
             float sx, sy, cz;
-            if (r3d::project(Vec3f(head[i].x, head[i].y, head[i].z + 0.45f), &sx, &sy, &cz) && sy > 8 && sy < MATCH_VIEW_H)
-                draw_key_icon((int)sx, (int)sy, f.rec_key);
+            Vec3f at = head_ok[i] ? Vec3f(head[i].x, head[i].y, head[i].z + 0.45f) : Vec3f(f.p.x, f.p.y, 2.3f);
+            if (!r3d::project(at, &sx, &sy, &cz)) continue;
+            // receivers outside the view keep their icon, pinned to the screen edge with an arrow
+            int x = rg_clamp((int)sx, 9, SCREEN_W - 10), y = rg_clamp((int)sy, 18, MATCH_VIEW_H - 9);
+            draw_key_icon(x, y, f.rec_key);
+            if ((int)sx < 9) gfx::fill_tri2d(1, y, 4, y - 3, 4, y + 3, KEY_COL[f.rec_key]);
+            else if ((int)sx > SCREEN_W - 10) gfx::fill_tri2d(SCREEN_W - 2, y, SCREEN_W - 5, y - 3, SCREEN_W - 5, y + 3, KEY_COL[f.rec_key]);
         }
     }
     // arrow for a controlled player who is off screen

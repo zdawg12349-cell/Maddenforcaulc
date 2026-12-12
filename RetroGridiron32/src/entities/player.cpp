@@ -1,4 +1,5 @@
 #include "player.h"
+#include "../teams/roster.h"
 #include "../platform/display.h"
 
 // ----------------------------------------------------------------- body ---
@@ -263,4 +264,18 @@ void draw_flag(const Vec3f& p) {
     int s = rg_max(2, (int)(0.35f * r3d::cam->focal / z));
     uint16_t d = (uint16_t)rg_min(65535.0f, 67108864.0f / z / 4096.0f + 4);
     rast::zrect((int)sx - s / 2, (int)sy - s / 2, (int)sx + s / 2 + 1, (int)sy + s / 2 + 1, d, rgb565(255, 220, 0));
+}
+
+int body_for_pos(int pos) {
+    switch (pos) {
+    case P_QB: return BT_QB;
+    case P_HB: case P_FB: return BT_RB;
+    case P_WR: return BT_WR;
+    case P_TE: return BT_TE;
+    case P_DE: case P_DT: return BT_DL;
+    case P_OLB: case P_MLB: return BT_LB;
+    case P_CB: case P_FS: case P_SS: return BT_DB;
+    case P_K: case P_P: return BT_K;
+    default: return BT_OL;
+    }
 }
