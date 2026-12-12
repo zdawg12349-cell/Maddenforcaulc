@@ -42,8 +42,12 @@ Vec2 predict_receiver(const Match& m, int i, float T) {
         p += f.v * T;
     }
     p.y = rg_clamp(p.y, 0.5f, FIELD_W - 0.5f);
+    p.x = rg_clamp(p.x, -9.5f, 109.5f);   // nobody keeps running past the end line
     return p;
 }
+
+// inside the sidelines and end lines
+static bool in_field(const Vec2& p) { return p.y > 0.0f && p.y < FIELD_W && p.x > -10.0f && p.x < 110.0f; }
 
 // How open a receiver is for a pass thrown right now: the margin (yards)
 // by which the closest defender misses the catch point.
@@ -164,6 +168,9 @@ void Match::throw_pass(int target, int type, int place) {
     if (side.y * out_sign < 0) side = side * -1.0f;   // side now points outward
     Vec3f po = pass_place_offset(place, (P - Vec2(from.x, from.y)).len());
     Vec2 aim2 = P + fwd * po.x + side * (-po.y);
+    // the intended spot is always catchable in bounds; the throw error can still miss
+    aim2.x = rg_clamp(aim2.x, -9.5f, 109.5f);
+    aim2.y = rg_clamp(aim2.y, 0.4f, FIELD_W - 0.4f);
     float maxr = pass_max_range(Q.P->a[AT_THP], type);
     float d = (aim2 - Vec2(from.x, from.y)).len();
     if (d > maxr) aim2 = Vec2(from.x, from.y) + (aim2 - Vec2(from.x, from.y)) * (maxr / d);
@@ -440,6 +447,7 @@ void Match::ai_qb(int i, float dt) {
     float T;
     float open = receiver_openness(*this, cur, &T);
     bool route_ok = fp[cur].wp >= 1 || fp[cur].route_done || g_routes[fp[cur].route].depth == 0 || op.qb == QB_SCREEN;
+    if (!in_field(fp[cur].p)) route_ok = false;   // a receiver out of bounds is not eligible to catch
     if (op.qb == QB_SCREEN && play_t < drop_time + 0.2f) route_ok = false;
     int target = -1;
     // deep shots need real separation
@@ -456,6 +464,7 @@ void Match::ai_qb(int i, float dt) {
         float bo = -9;
         int bi = -1;
         for (int k = 0; k < nreads; k++) {
+            if (!in_field(fp[reads[k]].p)) continue;
             float Tk;
             float o = receiver_openness(*this, reads[k], &Tk);
             // under duress, take the completion underneath over the shot
@@ -694,6 +703,9 @@ void Match::ai_route(int i, float dt) {
     Vec2 last = R.nwp >= 2 ? (R.wps[R.nwp - 1] - R.wps[R.nwp - 2]).norm() : Vec2(dir, 0);
     if (R.p.y < 3.0f || R.p.y > FIELD_W - 3.0f) last = Vec2(dir, 0);
     if (yards_past_los(R.p) > 55) last = Vec2(0, R.p.y < FIELD_W * 0.5f ? 1.0f : -1.0f);
+    // at the back of the end zone: work across it instead of running out
+    float end_x = dir > 0 ? 109.0f : -9.0f;
+    if ((end_x - R.p.x) * dir < 1.5f) last = Vec2(0, R.p.y < FIELD_W * 0.5f ? 1.0f : -1.0f);
     R.want = last * R.top;
     R.sprint = true;
 }

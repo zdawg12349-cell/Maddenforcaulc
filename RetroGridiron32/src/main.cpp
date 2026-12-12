@@ -30,6 +30,9 @@ int main(int argc, char** argv) {
     r3d::init();
     characters_init();
     int sres = settings_load();
+#ifdef RG_DEBUG
+    g_settings.show_fps = 1;   // debug builds start with the performance overlay
+#endif
     stadium::set_crowd(g_settings.crowd != 0);
     app::init();
     if (sres == SAVE_CORRUPT || sres == SAVE_OLD_VERSION || sres == SAVE_NEWER_VERSION)

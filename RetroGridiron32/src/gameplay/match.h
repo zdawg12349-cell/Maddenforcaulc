@@ -231,6 +231,7 @@ struct Match {
 
     void start(const MatchSetup& s);
     void update(float dt);                 // fixed-step simulation (call at SIM_HZ)
+    void check_invariants() const;         // debug builds: state sanity checks
     void render();                         // 3D scene
     void submit_call(const PlayCall& c);   // the user's play call (CPU calls itself)
     bool needs_user_call() const;          // waiting in MP_CALL for the user's selection

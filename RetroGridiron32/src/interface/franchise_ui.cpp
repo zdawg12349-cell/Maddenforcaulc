@@ -540,7 +540,7 @@ void scr_fr_schedule(bool enter) {
                 text(x + 96, y + 4, G.ot ? "F/OT" : "FINAL", col::lgray);
             } else text(x + 96, y + 4, "--", col::lgray);
         }
-        char b[40];
+        char b[48];
         snprintf(b, sizeof b, "%d GAMES  BYE: %d TEAMS", n, NUM_TEAMS - 2 * n);
         text_center(160, 212, b, col::lgray, 1, false);
         ui::footer("\x82\x83 WEEK  TAB TEAM VIEW  ESC BACK");

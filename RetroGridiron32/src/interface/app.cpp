@@ -77,6 +77,12 @@ void frame(float dt) {
     k_screens[rg_clamp(screen, 0, SC_COUNT - 1)](e);
     ui::draw_toast();
     if (g_settings.show_fps && screen != SC_GAME) hud::perf(perf);
+#ifdef RG_DEBUG
+    if (const char* msg = rg_debug_message()) {
+        fill_rect(0, 0, SCREEN_W, 10, rgb565(120, 0, 0));
+        text(2, 1, msg, col::white);
+    }
+#endif
 }
 
 void sim_measured(float dt) {

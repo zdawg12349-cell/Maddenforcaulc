@@ -102,7 +102,7 @@ bool any_pressed() {
     return false;
 }
 
-const char* key_name(Key k) { return (k >= 0 && k < K_COUNT) ? kNames[k] : "?"; }
+const char* key_name(Key k) { return (unsigned)k < (unsigned)K_COUNT ? kNames[k] : "?"; }
 
 void clear() { memcpy(s_prev, s_cur, sizeof(s_cur)); }
 

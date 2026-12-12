@@ -341,7 +341,7 @@ bool project_fixed(const V3& w, int* sx, int* sy, uint16_t* depth, int32_t* ppy_
     *sy = o.y >> 4;
     *depth = (uint16_t)(o.z >> 12);
     if (ppy_q8) {
-        uint32_t rz = 0x7FFFFFFFu / (uint32_t)rg_max(c.z >> 8, 64);
+        uint32_t rz = 0x7FFFFFFFu / (uint32_t)rg_max(c.z >> 8, (fix)64);
         *ppy_q8 = (int32_t)(((int64_t)(s_focal16 >> 4) * rz) >> 15);
     }
     return true;

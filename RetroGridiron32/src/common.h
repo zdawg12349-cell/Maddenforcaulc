@@ -13,6 +13,16 @@
 #define SCREEN_W 320
 #define SCREEN_H 240
 
+// Debug builds (make debug, -DRG_DEBUG) check invariants while the game runs and
+// show the first failure on screen; release builds compile the checks away.
+#ifdef RG_DEBUG
+void rg_debug_fail(const char* file, int line, const char* expr);
+const char* rg_debug_message();   // first failed check, 0 if none
+#define RG_CHECK(e) ((e) ? (void)0 : rg_debug_fail(__FILE__, __LINE__, #e))
+#else
+#define RG_CHECK(e) ((void)0)
+#endif
+
 template <typename T> static inline T rg_min(T a, T b) { return a < b ? a : b; }
 template <typename T> static inline T rg_max(T a, T b) { return a > b ? a : b; }
 template <typename T> static inline T rg_clamp(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }

@@ -120,7 +120,11 @@ void scr_title(bool enter) {
         tint_rect(90, 176, 140, 16, rgb565(0, 0, 0), 170);
         text_center(160, 180, "PRESS ENTER", col::white, 1, false);
     }
+#ifdef RG_DEBUG
+    text(4, SCREEN_H - 9, "V" RG_VERSION_STR " DEBUG BUILD", col::red);
+#else
     text(4, SCREEN_H - 9, "V" RG_VERSION_STR, col::lgray);
+#endif
     text_right(SCREEN_W - 4, SCREEN_H - 9, "TI-NSPIRE CX II", col::lgray);
     if (ui::ok()) app::go(SC_MAIN);
     if (ui::back()) app::request_quit();

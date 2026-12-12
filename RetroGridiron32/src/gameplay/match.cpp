@@ -100,6 +100,30 @@ void Match::start(const MatchSetup& s) {
     stadium::set_excitement(0.3f);
 }
 
+// Invariants of a running match. Checked every step in debug builds.
+void Match::check_invariants() const {
+#ifdef RG_DEBUG
+    RG_CHECK(carrier >= -1 && carrier < NFP);
+    RG_CHECK(user_idx >= -1 && user_idx < NFP);
+    RG_CHECK(qb >= -1 && qb < NFP);
+    RG_CHECK(gs.possession == 0 || gs.possession == 1);
+    RG_CHECK(off_team == 0 || off_team == 1);
+    RG_CHECK(gs.down >= 1 && gs.down <= 4);
+    RG_CHECK(gs.clock >= 0.0f && gs.clock <= (float)gs.qtr_len + 0.01f);
+    RG_CHECK(gs.score[0] >= 0 && gs.score[1] >= 0);
+    RG_CHECK(gs.timeouts[0] <= 3 && gs.timeouts[1] <= 3);
+    RG_CHECK(gs.los >= -1.0f && gs.los <= 101.0f);
+    RG_CHECK(ball.p.x == ball.p.x && ball.p.y == ball.p.y && ball.p.z == ball.p.z);   // not NaN
+    for (int i = 0; i < NFP; i++) {
+        const FieldPlayer& f = fp[i];
+        RG_CHECK(f.p.x == f.p.x && f.p.y == f.p.y);
+        RG_CHECK(f.p.x > -40.0f && f.p.x < 140.0f && f.p.y > -40.0f && f.p.y < FIELD_W + 40.0f);   // end lines at -10 and 110
+        RG_CHECK(f.eng >= -1 && f.eng < NFP);
+    }
+    if (carrier >= 0) RG_CHECK(ball.state == BS_HELD);
+#endif
+}
+
 // ------------------------------------------------------------ play calls
 
 bool Match::needs_user_call() const { return phase == MP_CALL && user_side_call() >= 0 && !cpu_only; }
@@ -334,6 +358,7 @@ static void build_route(Match& m, FieldPlayer& f, int route, int side_hint, floa
         float wy = yr + R.p[k][1] * 0.5f * in_sign;
         Vec2 w = m.world(wx, wy);
         w.y = rg_clamp(w.y, 1.0f, FIELD_W - 1.0f);
+        w.x = rg_clamp(w.x, -9.0f, 109.0f);   // routes end at the back of the end zone
         f.wps[k] = w;
     }
 }
@@ -731,6 +756,9 @@ void Match::update(float dt) {
     }
     update_refs(dt);
     update_anim(dt);
+#ifdef RG_DEBUG
+    check_invariants();
+#endif
     // camera
     Vec3f focus(ball.p.x, ball.p.y, 0), second = focus;
     int mode = cam_mode;

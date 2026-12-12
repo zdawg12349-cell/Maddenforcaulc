@@ -196,3 +196,16 @@ uint32_t rg_crc32(const void* data, size_t len, uint32_t crc) {
     while (len--) crc = table[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
     return ~crc;
 }
+
+#ifdef RG_DEBUG
+static char s_debug_msg[96];
+void rg_debug_fail(const char* file, int line, const char* expr) {
+    if (s_debug_msg[0]) return;   // keep the first failure
+    const char* base = strrchr(file, '/');
+    snprintf(s_debug_msg, sizeof s_debug_msg, "CHECK %s:%d %s", base ? base + 1 : file, line, expr);
+#ifndef _TINSPIRE
+    fprintf(stderr, "%s\n", s_debug_msg);
+#endif
+}
+const char* rg_debug_message() { return s_debug_msg[0] ? s_debug_msg : 0; }
+#endif
