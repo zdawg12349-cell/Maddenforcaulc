@@ -304,6 +304,7 @@ void engage(Match& m, int blocker, int defender);
 void start_move(Match& m, int i, int move, int mdir);
 void reset_catch_attempts();
 void pass_pro_assign(Match& m);
+void run_block_assign(Match& m);
 Vec2 predict_receiver(const Match& m, int i, float T);
 void kick_stats(Match& m);
 float receiver_openness(const Match& m, int i, float* T_out);

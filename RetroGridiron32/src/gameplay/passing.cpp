@@ -36,7 +36,8 @@ float pass_accuracy_attr(const PassContext& c) {
 
 float pass_error_sigma(const PassContext& c) {
     float acc = pass_accuracy_attr(c) / 100.0f;
-    float s = (0.25f + c.dist * 0.035f) * (1.75f - acc * 1.4f);
+    // deep balls get much harder to place past ~15 yards
+    float s = (0.25f + c.dist * 0.03f + rg_max(0.0f, c.dist - 15.0f) * 0.035f) * (1.75f - acc * 1.4f);
     s *= 1.0f + c.pressure * (1.3f - c.pmo / 100.0f);
     if (c.qb_speed > 1.0f) s *= 1.0f + (c.qb_speed / 8.0f) * (1.25f - c.tor / 100.0f);
     s *= 1.0f + (1.0f - rg_clamp(c.stamina, 0.0f, 1.0f)) * 0.6f;
@@ -84,8 +85,8 @@ float catch_probability(const CatchContext& c) {
     float e = c.ball_err / reach;
     p *= 1.0f - 0.45f * e * e;
     // contested catch
-    if (c.def_dist < 1.3f) {
-        float contest = (1.3f - c.def_dist) / 1.3f;
+    if (c.def_dist < 1.7f) {
+        float contest = (1.7f - c.def_dist) / 1.7f;
         int skill = c.cit;
         if (c.type == CT_AGGRESSIVE) skill = rg_max(c.cit, c.spc);
         float red = (0.62f - skill * 0.0038f) * (0.6f + c.def_skill * 0.006f);
@@ -125,6 +126,7 @@ float interception_probability(const DefBallContext& d) {
     p *= 0.8f + d.awr * 0.003f;
     if (d.user_play_ball) p *= 1.35f;
     if (d.user_swat) p *= 0.25f;
+    p *= 0.6f;   // most balls a defender gets a hand on are knocked down, not caught
     return rg_clamp(p, 0.0f, 0.6f);
 }
 

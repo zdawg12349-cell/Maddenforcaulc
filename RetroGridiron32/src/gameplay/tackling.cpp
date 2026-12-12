@@ -64,7 +64,7 @@ float tackle_probability(const TackleContext& c) {
 }
 
 float fumble_probability(const TackleContext& c) {
-    float f = 0.0085f * (1.55f - c.car / 100.0f);
+    float f = 0.022f * (1.55f - c.car / 100.0f);
     f *= 0.6f + c.pow * 0.006f;
     if (c.type == TT_HIT) f *= 3.0f;
     if (c.type == TT_DIVE) f *= 0.6f;

@@ -50,11 +50,14 @@ Vec2 predict_receiver(const Match& m, int i, float T) {
 float receiver_openness(const Match& m, int i, float* T_out) {
     const FieldPlayer& q = m.fp[m.qb];
     float hs = pass_hspeed(q.P->a[AT_THP], PT_NORMAL);
+    float hs_deep = pass_hspeed(q.P->a[AT_THP], PT_TOUCH);
     Vec2 P = m.fp[i].p;
     float T = 0.5f;
     for (int it = 0; it < 3; it++) {
         P = predict_receiver(m, i, T);
-        T = (P - q.p).len() / hs + 0.1f;
+        float dd = (P - q.p).len();
+        // deep balls go up with air under them: more time for the defense
+        T = dd / (dd > 18.0f ? hs_deep : hs) + 0.1f;
     }
     if (T_out) *T_out = T;
     float best = 9.0f;
@@ -64,7 +67,7 @@ float receiver_openness(const Match& m, int i, float* T_out) {
     for (int j = DEF0; j < NFP; j++) {
         const FieldPlayer& d = m.fp[j];
         if (d.pid < 0 || d.st == S_GROUND) continue;
-        float reachable = d.top * 0.75f * rg_max(0.0f, T - 0.25f);
+        float reachable = d.top * 0.9f * rg_max(0.0f, T - 0.2f);
         float s = (d.p - P).len() - reachable;
         // defenders sitting in the throwing lane
         if (segl2 > 1.0f) {
@@ -341,15 +344,16 @@ void Match::ai_qb(int i, float dt) {
             }
             return;
         }
-        float mesh_t = op.qb == QB_DRAW_FAKE ? 1.0f : (op.run == RUN_COUNTER ? 0.75f : (qrx < -2.0f ? 0.5f : 0.55f));
+        float mesh_t = op.qb == QB_DRAW_FAKE ? 0.95f : (op.run == RUN_COUNTER ? 0.75f : (qrx < -2.0f ? 0.5f : 0.55f));
         Vec2 mesh;
-        if (op.qb == QB_DRAW_FAKE) mesh = world(qrx < -2 ? -6.5f : -3.5f, 0);
+        // draw: show pass, then slip it to the back who stepped up beside the QB
+        if (op.qb == QB_DRAW_FAKE) mesh = world(qrx < -2 ? -6.0f : -3.5f, rel(H.anchor).y * 0.4f);
         else if (qrx > -2.0f) mesh = world(-2.3f, hole_y > 0 ? 0.6f : (hole_y < 0 ? -0.6f : 0.4f));
         else mesh = Q.p;
         mesh_pt = mesh;
         steer(Q, mesh, 0.6f);
         if (play_t > mesh_t - 0.15f) Q.anim = A_HANDOFF_GIVE;
-        if (play_t >= mesh_t && (H.p - Q.p).len() < 1.0f) {
+        if (play_t >= mesh_t && (H.p - Q.p).len() < 1.6f) {
             give_ball(hb);
             handed_off = true;
             H.anim = A_HANDOFF_TAKE;
@@ -430,7 +434,7 @@ void Match::ai_qb(int i, float dt) {
     if (cfg.difficulty == 0) window += 0.15f;
     read_t += dt;
     float since = play_t - drop_time;
-    float thr = rg_lerp(2.4f, 0.9f, rg_clamp(since / 2.6f, 0.0f, 1.0f)) * (1.0f - 0.45f * pressure);
+    float thr = rg_lerp(1.1f, -0.1f, rg_clamp(since / 2.2f, 0.0f, 1.0f)) - 0.6f * pressure;
     if (op.qb == QB_SCREEN) thr = 0.5f;
     int cur = reads[read_idx % nreads];
     float T;
@@ -440,27 +444,30 @@ void Match::ai_qb(int i, float dt) {
     int target = -1;
     // deep shots need real separation
     float air = yards_past_los(predict_receiver(*this, cur, T));
-    float need = thr + rg_max(0.0f, air - 12.0f) * 0.07f;
+    float need = thr + rg_max(0.0f, air - 10.0f) * 0.12f;
+    if (air > 18.0f && since < 0.5f) route_ok = false;   // let the deep route develop
     if (open >= need && route_ok) target = cur;
     else if (read_t > window && !(op.qb == QB_SCREEN && since < 1.0f)) {
         read_idx = (int8_t)((read_idx + 1) % nreads);
         read_t = 0;
     }
     // under heavy pressure or late in the play, take the best option available
-    if (target < 0 && (pressure > 0.75f || since > 3.4f)) {
+    if (target < 0 && (pressure > 0.55f || since > 2.6f)) {
         float bo = -9;
         int bi = -1;
         for (int k = 0; k < nreads; k++) {
-            float o = receiver_openness(*this, reads[k], 0);
+            float Tk;
+            float o = receiver_openness(*this, reads[k], &Tk);
+            // under duress, take the completion underneath over the shot
+            o -= rg_max(0.0f, yards_past_los(predict_receiver(*this, reads[k], Tk)) - 12.0f) * 0.08f;
             if (o > bo) { bo = o; bi = reads[k]; }
         }
-        if (bo > 0.7f) target = bi;
-        else if (pressure > 0.85f || since > 4.2f) {
+        if (bo > -0.2f) target = bi;
+        else if (pressure > 0.8f || since > 3.3f) {
             bool mobile = A(Q, AT_SPD) > 76 || g_teams[cfg.team[Q.team]].off_style == OS_SPREAD_OPTION;
             if (mobile && !qb_scramble && rng.chance(0.5f)) { qb_scramble = true; return; }
             bool outside = fabsf(rel(Q.p).y) > 3.6f;
-            if (outside || since > 4.6f) { throw_away(); return; }
-            if (bo > 0.0f && since > 3.0f) target = bi;
+            if (outside || since > 3.6f || pressure > 0.9f) { throw_away(); return; }
         }
     }
     if (target < 0) return;
@@ -492,16 +499,24 @@ void Match::ai_carrier(int i, float dt) {
         float hy = op.hole2 * 0.5f * fs;
         hole_y = hy;
         if (op.run == RUN_TOSS || op.run == RUN_SWEEP) {
-            Vec2 t = world(-3.5f, hy * 0.9f);
+            if (ball.state == BS_PITCH && ball.target == i) {
+                // attack the pitch
+                steer(C, Vec2(ball.aim.x, ball.aim.y), 1.0f, true);
+                return;
+            }
+            Vec2 t = world(-4.0f, hy * 0.9f + (hy >= 0 ? 4.0f : -4.0f));
             steer(C, t, 1.0f, false);
-            if (handed_off == false && ball.state == BS_PITCH) {}
             return;
         }
         if (op.qb == QB_DRAW_FAKE && play_t < 0.75f) { C.want = Vec2(0, 0); return; }
         Vec2 target;
         float rx = rel(C.p).x;
         if (op.run == RUN_COUNTER && play_t < 0.35f) target = world(rx, rel(C.p).y - (hy > 0 ? 1.0f : -1.0f) * 1.5f);
-        else if (!handed_off) target = mesh_pt.len2() > 0 ? mesh_pt : world(-2.3f, 0);
+        else if (!handed_off) {
+            target = mesh_pt.len2() > 0 ? mesh_pt : world(-2.3f, 0);
+            // once at the mesh, run through it toward the hole: the QB sticks the ball in
+            if (qb >= 0 && (fp[qb].p - C.p).len() < 2.2f && !(op.qb == QB_DRAW_FAKE && play_t < 0.95f)) target = world(0.5f, hy);
+        }
         else target = world(0.5f, hy);
         steer(C, target, op.qb == QB_DRAW_FAKE ? 0.6f : 0.8f, false);
         return;
@@ -685,7 +700,8 @@ void Match::ai_route(int i, float dt) {
 
 // -------------------------------------------------------- pass protection
 void pass_pro_assign(Match& m) {
-    if (m.pass_thrown || m.carrier != m.qb || m.qb < 0 || m.is_kick) return;
+    bool snapping = m.carrier < 0 && m.ball.state == BS_SNAP;
+    if (m.pass_thrown || (m.carrier != m.qb && !snapping) || m.qb < 0 || m.is_kick || m.is_run_play) return;
     bool taken[NFP];
     memset(taken, 0, sizeof taken);
     int blk[NFP], nb = 0;
@@ -716,7 +732,7 @@ void pass_pro_assign(Match& m) {
         const FieldPlayer& d = m.fp[thr[k]];
         Vec2 ip = d.p + (Q.p - d.p).norm() * 1.0f;
         int best = -1;
-        float bc = 4.5f;
+        float bc = 6.0f;
         for (int b = 0; b < nb; b++) {
             if (used[blk[b]]) continue;
             const FieldPlayer& B = m.fp[blk[b]];
@@ -732,6 +748,61 @@ void pass_pro_assign(Match& m) {
 }
 
 // ----------------------------------------------------------- blocking
+// Run blocking: every step until the runner clears the line, match the
+// unblocked defenders around the point of attack to the free blockers,
+// nearest threats first, so nobody walks into the backfield untouched.
+void run_block_assign(Match& m) {
+    if (!m.is_run_play || m.is_kick || m.pass_thrown || m.carrier < 0) return;
+    const FieldPlayer& C = m.fp[m.carrier];
+    if (C.team != m.off_team || m.yards_past_los(C.p) > 1.0f) return;
+    bool taken[NFP];
+    memset(taken, 0, sizeof taken);
+    int blk[NFP], nb = 0;
+    for (int i = 1; i < DEF0; i++) {
+        FieldPlayer& f = m.fp[i];
+        if (f.pid < 0 || f.job != J_RUN_BLOCK || f.st == S_GROUND) continue;
+        if (f.st == S_ENGAGED) { if (f.eng >= 0) taken[f.eng] = true; continue; }
+        f.tgt = -1;
+        blk[nb++] = i;
+    }
+    Vec2 hp = m.world(0.0f, m.hole_y);
+    int thr[NFP], nt = 0;
+    for (int j = DEF0; j < NFP; j++) {
+        const FieldPlayer& d = m.fp[j];
+        if (d.pid < 0 || d.st == S_GROUND || d.st == S_ENGAGED || taken[j]) continue;
+        Vec2 r = m.rel(d.p);
+        if (r.x > 6.0f || fabsf(r.y - m.hole_y) > 8.0f) continue;
+        if ((d.job == J_MAN || d.job == J_ZONE) && r.x > 4.0f) continue;   // coverage players belong to the receivers
+        thr[nt++] = j;
+    }
+    // cheapest pairs first, so an edge threat never steals the blocker
+    // that was the only one able to reach an interior man
+    bool used[NFP], done[NFP];
+    memset(used, 0, sizeof used);
+    memset(done, 0, sizeof done);
+    for (;;) {
+        int bb = -1, bt = -1;
+        float bc = 5.5f;
+        for (int k = 0; k < nt; k++) {
+            if (done[k]) continue;
+            const FieldPlayer& d = m.fp[thr[k]];
+            Vec2 ip = d.p + (hp - d.p).norm() * 0.8f;
+            float pri = (d.p - hp).len() * 0.15f;
+            for (int b = 0; b < nb; b++) {
+                if (used[blk[b]]) continue;
+                const FieldPlayer& B = m.fp[blk[b]];
+                if (B.body != BT_OL && B.body != BT_TE) continue;
+                float c = (B.p - ip).len() + pri;
+                if (c < bc) { bc = c; bb = b; bt = k; }
+            }
+        }
+        if (bb < 0) break;
+        used[blk[bb]] = true;
+        done[bt] = true;
+        m.fp[blk[bb]].tgt = (int8_t)thr[bt];
+    }
+}
+
 static int nearest_unblocked(const Match& m, const Vec2& p, int team, float maxd, int exclude_targeted_by_other, int self) {
     int best = -1;
     float bd = maxd;
@@ -766,15 +837,24 @@ void Match::ai_blocker(int i, float dt) {
         B.anim = A_HANDOFF_TAKE;
         return;
     }
-    if (pass_pro && carrier == qb && !is_run_play) {
+    if (pass_pro && (carrier == qb || (carrier < 0 && ball.state == BS_SNAP)) && !is_run_play) {
         int t = B.tgt;
         Vec2 setp = world(rel(B.anchor).x - (B.body == BT_OL ? 1.3f : 1.0f), rel(B.anchor).y);
+        // tackles kick-slide back to meet the edge rush on its arc
+        if (B.body == BT_OL && fabsf(rel(B.anchor).y) > 2.0f)
+            setp = world(rel(B.anchor).x - 1.3f - 2.8f * rg_min(1.0f, play_t / 1.1f), rel(B.anchor).y * 1.12f);
         if (B.body != BT_OL && rel(B.anchor).x < -2.5f) setp = world(rel(fp[qb].p).x + 1.2f, rel(B.anchor).y * 0.5f);
         if (t >= 0 && t != B.last_eng) {
             FieldPlayer& D = fp[t];
-            Vec2 ip = D.p + (fp[qb].p - D.p).norm() * 0.9f;
+            // cut off the rusher's path to the quarterback, matching his depth
+            Vec2 rd = rel(D.p), rq = rel(fp[qb].p);
+            Vec2 ipr = rd + (rq - rd).norm() * 1.3f;
+            ipr.x = rg_min(ipr.x, rd.x - 0.8f);
+            Vec2 ip = world(ipr.x, ipr.y);
             steer(B, ip, 1.0f, false);
-            if ((D.p - B.p).len() < 1.0f && B.eng_cool <= 0) engage(*this, i, t);
+            // a set lineman's punch reaches a rusher trying to run the arc past him
+            float reach = B.body == BT_OL ? (play_t < 1.2f ? 2.4f : 1.75f) : 1.3f;   // the set punch
+            if ((D.p - B.p).len() < reach && B.eng_cool <= 0) engage(*this, i, t);
             return;
         }
         // nobody to block: help on the nearest engaged rusher
@@ -846,9 +926,12 @@ void Match::ai_blocker(int i, float dt) {
         }
         return;
     }
-    // J_RUN_BLOCK (linemen, tight ends, receivers)
+    // J_RUN_BLOCK (linemen, tight ends, receivers); run_block_assign picks
+    // the man while the runner is behind the line
     int t = B.tgt;
-    if (t < 0 || fp[t].st == S_GROUND || (fp[t].st == S_ENGAGED && fp[t].eng != i)) {
+    bool assigning = carrier >= 0 && fp[carrier].team == B.team && yards_past_los(fp[carrier].p) <= 1.0f &&
+                     (B.body == BT_OL || B.body == BT_TE);
+    if (!assigning && (t < 0 || fp[t].st == S_GROUND || (fp[t].st == S_ENGAGED && fp[t].eng != i))) {
         Vec2 r = rel(B.anchor);
         Vec2 aim = world(1.4f, r.y + s * 1.0f);
         float rad = B.body == BT_OL ? 3.0f : 8.0f;
@@ -862,9 +945,10 @@ void Match::ai_blocker(int i, float dt) {
         Vec2 hp = world(0.5f, hole_y);
         Vec2 ip = D.p + (hp - D.p).norm() * 0.7f;
         steer(B, ip, 1.0f, false);
-        if ((D.p - B.p).len() < 1.0f && B.eng_cool <= 0) engage(*this, i, t);
+        if ((D.p - B.p).len() < 1.15f && B.eng_cool <= 0) engage(*this, i, t);
     } else {
-        steer(B, B.p + Vec2(dir * 2.0f, 0), 0.6f);
+        // nobody left near the point of attack: climb toward the hole
+        steer(B, world(rg_max(rel(B.p).x + 2.0f, 1.0f), hole_y + (rel(B.anchor).y - hole_y) * 0.4f), 0.6f);
     }
 }
 

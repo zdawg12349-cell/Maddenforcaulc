@@ -981,6 +981,7 @@ void Match::step_live(float dt) {
     }
     if (phase != MP_LIVE) return;
     pass_pro_assign(*this);
+    run_block_assign(*this);
     for (int i = 0; i < NFP; i++) {
         FieldPlayer& f = fp[i];
         if (f.pid < 0) continue;
@@ -1195,11 +1196,13 @@ void Match::engagements(float dt) {
         bs *= 0.8f + 0.2f * B.stamina;
         float diff = rs - bs + (body_mass(D.body) - body_mass(B.body)) * 10.0f;
         int helpers = engaged_helpers(*this, d);
-        float rate = 0.11f + diff * 0.011f + rng.frange(-0.05f, 0.08f);
+        // run blocks get stacked and shed far sooner than a pass set is beaten
+        float rate = (pass ? 0.11f : 0.4f) + diff * (pass ? 0.011f : 0.013f) + rng.frange(-0.05f, 0.08f);
         if (helpers >= 2) rate *= 0.3f;
         if (is_kick && !kick_live) rate *= 0.35f;   // kick protection only has to hold for a moment
         if (pass_thrown || (carrier >= 0 && carrier != qb && yards_past_los(fp[carrier].p) > 2.0f)) rate += 0.35f;
-        if (!pass && carrier >= 0 && carrier != qb && (fp[carrier].p - D.p).len() < 1.6f) rate += 0.5f;   // shed to make the play
+        if (!pass && carrier >= 0 && carrier != qb && (fp[carrier].p - D.p).len() < 2.0f) rate += 0.7f;   // shed to make the play
+        if (!pass && D.body != BT_DL && D.body != BT_OL) rate *= 2.0f;   // backers and DBs slip a climbing lineman
         D.shed += rg_max(0.0f, rate) * dt;
         B.eng_cool += 0;
         // holding: a beaten blocker grabs
@@ -1218,7 +1221,7 @@ void Match::engagements(float dt) {
         Vec2 n = (D.p - B.p).norm();
         if (n.len2() < 0.5f) n = Vec2(-dir, 0);
         Vec2 to_goal = (goal - D.p).norm();
-        float push = rg_clamp(0.5f + diff * 0.045f, -1.6f, 2.0f);
+        float push = pass ? rg_clamp(0.25f + diff * 0.03f, -1.0f, 1.4f) : rg_clamp(0.5f + diff * 0.045f, -1.6f, 2.0f);
         if (!pass) push -= 0.6f;   // run blockers fire off the ball
         if (helpers >= 2) push -= 1.2f;
         Vec2 mid = (B.p + D.p) * 0.5f;
@@ -1368,7 +1371,7 @@ void Match::ball_update(float dt) {
             int t = ball.target;
             if (t >= 0) {
                 Vec2 bp(ball.p.x, ball.p.y);
-                if ((fp[t].p - bp).len() < 1.2f && ball.p.z < 2.0f && ball.t > 0.15f) {
+                if ((fp[t].p - bp).len() < 1.6f && ball.p.z < 2.2f && ball.t > 0.15f) {
                     if (rng.chance(0.985f)) { give_ball(t); handed_off = true; break; }
                 }
             }
@@ -1642,7 +1645,8 @@ void Match::check_tackles(float dt) {
         float d = (T.p - C.p).len();
         bool diving = T.st == S_DIVE;
         float reach = diving ? 1.5f : 0.95f;
-        if (T.st == S_ENGAGED) reach = 0.85f;
+        // an arm off a run block; a pass rusher still on his blocker has to shed first
+        if (T.st == S_ENGAGED) reach = (carrier == qb && !is_run_play && !qb_scramble) ? 0.55f : 1.15f;
         if (d > reach) continue;
         // CPU tacklers sometimes go for the big hit
         int type = TT_WRAP;
@@ -1669,7 +1673,7 @@ void Match::check_tackles(float dt) {
         // n points from the tackler to the carrier: carrier running along n = hit from behind
         tc.angle = cv > 0.5f ? rg_clamp((C.v.dot(n) / cv + 1.0f) * 0.5f, 0.0f, 1.0f) : 0.3f;
         tc.helpers = helpers - 1;
-        if (T.st == S_ENGAGED) tc.tak = (int)(tc.tak * 0.5f);
+        if (T.st == S_ENGAGED) tc.tak = (int)(tc.tak * 0.7f);
         float bias = 0;
         if (cfg.user_team >= 0 && !cpu_only) {
             bool user_carrier = C.team == cfg.user_team;

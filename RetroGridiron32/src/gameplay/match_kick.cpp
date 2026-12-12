@@ -320,7 +320,7 @@ void Match::kick_ball(float power, float accuracy) {
         break;
     case KK_PUNT:
         from = Vec3f(K.p.x + dir * 0.6f, K.p.y, 1.0f);
-        v = (22.5f + kpw * 0.08f) * (0.7f + 0.3f * power) * st * (1.0f - pressure * 0.12f);
+        v = (26.0f + kpw * 0.08f) * (0.7f + 0.3f * power) * st * (1.0f - pressure * 0.12f);
         elev = (60.0f - pressure * 8.0f) * RG_PI / 180.0f;
         sigma = 0.08f * (1.0f + (75.0f - kac) * 0.015f) * (1.0f + pressure);
         break;
@@ -329,8 +329,11 @@ void Match::kick_ball(float power, float accuracy) {
         float post_x = dir > 0 ? 110.0f : -10.0f;
         yaw0 = atan2f(FIELD_W * 0.5f - ball_y, post_x - from.x);
         v = (20.0f + kpw * 0.12f) * (0.6f + 0.4f * power) * st;
+        // the rush rarely gets home on a place kick; only a man in the
+        // kicker's face changes the operation
+        pressure = rg_clamp((2.0f - nd) / 1.5f, 0.0f, 1.0f);
         elev = (38.0f - pressure * 4.0f) * RG_PI / 180.0f;
-        sigma = 0.046f * (1.0f + (80.0f - kac) * 0.017f) * (1.0f + pressure * 0.8f);
+        sigma = 0.04f * (1.0f + (80.0f - kac) * 0.017f) * (1.0f + pressure * 0.4f);
         if (gs.quarter >= 4 && gs.clock < 30 && rg_abs(gs.score[0] - gs.score[1]) <= 3) sigma *= 1.08f;   // pressure kick
         break;
     }
@@ -1053,6 +1056,11 @@ void Match::ai_kick(int i, float dt) {
         if (r.x > -1.0f && fabsf(r.y) > 2.0f) tgt = world(-1.5f, r.y * 0.8f);
         steer(f, tgt, 1.0f, false);
         f.sprint = true;
+        if ((call.kind == CALL_FG || call.kind == CALL_XP) && fabsf(rel(f.anchor).y) < 4.0f) {
+            // interior rushers are fighting through a shoulder-to-shoulder wall
+            f.want = f.want * 0.4f;
+            f.sprint = false;
+        }
         return;
     }
     case J_IDLE:
