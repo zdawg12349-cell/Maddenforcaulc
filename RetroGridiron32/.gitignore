@@ -1,0 +1,6 @@
+build/*
+!build/.gitkeep
+*.o
+*.elf
+*.zehn
+tests/bin/
