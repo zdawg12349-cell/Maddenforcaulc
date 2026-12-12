@@ -20,7 +20,8 @@ size_t crowd_memory_bytes();
 int crowd_count();
 void set_excitement(float e);     // 0..1, crowd cheering
 void set_crowd(bool on);          // crowd sprites on/off (setting)
-void update(float dt);
+void update(float dt);            // crowd animation clock; excitement fades
+void reset_clock();               // crowd clock and excitement back to 0 (repeatable benchmark)
 
 void draw_sky_ground();           // clears colour (sky/apron) and depth
 void draw_field(float los_x, float first_down_x, bool show_lines);

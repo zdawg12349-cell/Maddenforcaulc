@@ -28,7 +28,7 @@ RETRO GRIDIRON 32 is a native program for the **TI-Nspire CX II** and needs
 | Calculator | TI-Nspire **CX II** (the target). Ndless also supports the CX II-T and CX II CAS, and the game uses nothing CAS-specific, but those models have not been tried either. The original CX (non-II) is not a target. |
 | Operating system | One that Ndless supports. The Ndless r2023 sources this game was built against list **5.2.0.771, 5.3.0.564, 6.2.0.333 and 6.4.0.74** for the CX II family. |
 | Ndless | Installed and running (step 3). |
-| The game | `dist/RetroGridiron32.tns` (about 476 KB). |
+| The game | `dist/RetroGridiron32.tns` (about 478 KB). |
 | Free storage | about 0.5 MB for the game, plus up to about 0.55 MB for saves (step 5). |
 | A USB cable | the one that came with the calculator. |
 

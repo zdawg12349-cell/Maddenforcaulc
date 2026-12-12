@@ -716,7 +716,9 @@ void scr_memory(bool enter) {
 // measured frame times. Nothing here is estimated: the numbers are what the
 // device measured.
 // Workload per frame (triangles, rectangles, pixels) depends only on the fixed
-// game and the quality level, so it is the same on every device.
+// game and the quality level: the crowd's clock restarts with each level and
+// advances one simulation step per frame, as in a game. Every calculator does
+// the same work; a PC may differ slightly (its floating point rounds differently).
 struct BenchResult { float avg_fps, min_fps, avg_ms, max_ms, render_ms, sim_ms, tris, rects, kpix; int frames; };
 static BenchResult s_bench[3];
 static bool s_bench_done;
@@ -809,6 +811,7 @@ void scr_bench(bool enter) {
         g_match.auto_play_all(true);
         // skip the coin toss / opening kickoff so the measured frames show scrimmage plays
         for (int i = 0; i < 30 * 20; i++) { g_match.input_fresh = false; g_match.update(SIM_DT); }
+        stadium::reset_clock();
         frame = 0;
         sum_ms = sum_r = sum_s = sum_tris = sum_rects = sum_pix = 0;
         max_ms = last_ms = 0;
@@ -820,6 +823,7 @@ void scr_bench(bool enter) {
     uint32_t t0 = plat::micros();
     g_match.input_fresh = false;
     g_match.update(SIM_DT);
+    stadium::update(SIM_DT);
     uint32_t t1 = plat::micros();
     rast::reset_stats();
     g_match.render();

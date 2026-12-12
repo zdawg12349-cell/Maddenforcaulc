@@ -58,6 +58,14 @@ keep moving.
 | TAB | hard count (presnap) |
 | ENTER | snap the ball |
 
+The play clock, at the bottom right, starts at 20 when the players are set.
+If you don't snap before it reaches 0, it's **delay of game**, a 5-yard
+penalty.
+
+A hard count can draw a CPU defender **offside**: up to 3 per play. Each one
+also makes your own linemen a little likelier to jump, which is a **false
+start**.
+
 ## 3/7 Passing: the receiver buttons
 
 When your quarterback has the ball, a numbered icon **1–5** is drawn above each
@@ -137,6 +145,10 @@ Details:
 | 9 | play the ball / intercept |
 | 4 / 6 | pass rush swim / bull |
 | ENTER | presnap: cycle defenders |
+
+Before the snap you can shift your defender, but don't cross the line of
+scrimmage. The moment you do, it's **offside**, or **encroachment** if within
+a yard of an offensive lineman. Either is 5 yards and no play.
 
 ## 7/7 Kicking
 

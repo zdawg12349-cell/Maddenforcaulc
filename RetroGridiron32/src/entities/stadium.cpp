@@ -90,6 +90,7 @@ void update(float dt) {
     s_time += dt;
     s_excite = rg_max(0.0f, s_excite - dt * 0.12f);
 }
+void reset_clock() { s_time = 0; s_excite = 0; }
 
 static uint16_t s_green1, s_green2, s_apron, s_white, s_paint;
 

@@ -48,6 +48,8 @@ static void expect(bool ok, const char* what) {
     if (!ok) g_fail++;
 }
 static void goto_screen(int s) { app::go(s); frames(2); }
+// Waits out a notice such as "AUTOSAVED" (shown for 2.2 s) so it does not cover a screenshot.
+static void settle() { frames(70); }
 
 // ------------------------------------------------------------------ bot
 // Plays the user's side of a match with real key presses.
@@ -312,6 +314,7 @@ int main(int argc, char** argv) {
         frames(4);
     }
     expect(app::screen == SC_FR_HUB && g_fr->week == 1, "advanced to week 2");
+    settle();
     shot("28_franchise_hub_week2");
     goto_screen(SC_FR_SCHEDULE);
     shot("29_franchise_schedule");
@@ -330,7 +333,7 @@ int main(int argc, char** argv) {
     shot("34_franchise_depth_picker");
     press(K_DOWN);
     press(K_ENTER);                          // swap the starting QB with the next best player
-    frames(2);
+    settle();
     goto_screen(SC_FR_LEADERS);
     shot("35_franchise_leaders");
     goto_screen(SC_FR_TRADE);
@@ -357,6 +360,7 @@ int main(int argc, char** argv) {
     }
     expect(g_fr->phase == FP_PLAYOFFS, "regular season complete, playoffs set");
     goto_screen(SC_FR_STANDINGS);
+    settle();
     shot("38_franchise_final_standings");
     goto_screen(SC_FR_PLAYOFFS);
     shot("39_franchise_bracket_start");
@@ -371,6 +375,7 @@ int main(int argc, char** argv) {
     }
     expect(g_fr->phase == FP_SEASON_OVER && g_fr->champion >= 0, "champion crowned");
     goto_screen(SC_FR_PLAYOFFS);
+    settle();
     shot("40_franchise_bracket_final");
     goto_screen(SC_FR_HUB);
     shot("41_franchise_season_over");
@@ -378,7 +383,7 @@ int main(int argc, char** argv) {
     frames(4);
     expect(app::screen == SC_FR_DRAFT && g_fr->phase == FP_DRAFT, "draft room");
     press(K_S);                              // sim to my pick
-    frames(2);
+    settle();
     shot("42_franchise_draft_room");
     press(K_A);                              // auto draft the rest
     frames(4);
@@ -389,6 +394,7 @@ int main(int argc, char** argv) {
     press(K_ENTER);
     frames(4);
     expect(g_fr->phase == FP_FREE_AGENCY, "free agency open");
+    settle();
     shot("43_franchise_free_agency");
     goto_screen(SC_FR_HUB);
     press(K_ENTER);                          // START SEASON 2
@@ -398,6 +404,7 @@ int main(int argc, char** argv) {
         char why[80];
         expect(fr_schedule_valid(*g_fr, why, sizeof why), "season 2 schedule valid");
     }
+    settle();
     shot("44_franchise_season2");
     // save, drop the in-memory franchise, then CONTINUE must load it back
     int r = fr_save(*g_fr);
