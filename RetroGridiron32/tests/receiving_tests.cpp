@@ -288,6 +288,65 @@ TEST(throw_away_and_pump_fake) {
     CHECK_EQ(g_m.ball.state, BS_PASS);
 }
 
+// Puts every receiver in the middle of the field, 10 yards downfield.
+static void receivers_to_the_middle(Match& m) {
+    for (int i = 6; i <= 10; i++) {
+        m.fp[i].p = Vec2(m.los_x + m.dir * 10.0f, FIELD_W * 0.5f + (i - 8) * 1.5f);
+        m.fp[i].v = Vec2(0, 0);
+    }
+}
+
+TEST(throw_away_needs_a_receiver_in_the_area_from_the_pocket) {
+    CHECK(snap_user_pass("FOUR VERTS", 43));
+    Match& m = g_m;
+    m.cfg.pen_freq = 2;
+    for (int i = 6; i <= 10; i++) CHECK(m.fp[i].eligible);
+    // nobody near either sideline, QB in the pocket: grounding
+    receivers_to_the_middle(m);
+    m.fp[m.qb].p = m.world(-5.0f, 0.0f);
+    Vec2 t;
+    CHECK(!m.throw_away_target(&t));
+    CHECK(t.y < 0.0f || t.y > FIELD_W);                    // it still goes out of bounds
+    // the same throw from outside the tackle box is legal
+    m.fp[m.qb].p = m.world(-5.0f, 6.0f);
+    CHECK(m.throw_away_target(&t));
+    // a receiver 4 yards from a sideline: thrown out of bounds beyond him, legal from the pocket
+    m.fp[m.qb].p = m.world(-5.0f, 0.0f);
+    m.fp[7].p = Vec2(m.los_x + m.dir * 12.0f, 4.0f);
+    CHECK(m.throw_away_target(&t));
+    CHECK(t.y < 0.0f);                                     // that receiver's sideline
+    CHECK((t - m.fp[7].p).len() < 10.0f);                  // "in the area"
+    CHECK_NEAR(t.x, m.fp[7].p.x + m.dir * 2.0f, 0.01);
+    // on the other sideline too
+    m.fp[7].p = Vec2(m.los_x + m.dir * 12.0f, FIELD_W - 3.0f);
+    CHECK(m.throw_away_target(&t));
+    CHECK(t.y > FIELD_W);
+}
+
+TEST(throwing_it_away_from_a_crowded_pocket_is_grounding) {
+    // flagged: nobody in the area
+    CHECK(snap_user_pass("FOUR VERTS", 44));
+    g_m.cfg.pen_freq = 2;
+    receivers_to_the_middle(g_m);
+    g_m.fp[g_m.qb].p = g_m.world(-5.0f, 0.0f);
+    fixture::tap(g_m, K_0);
+    CHECK(g_m.pass_thrown);
+    CHECK_EQ(g_m.pen.type, PEN_GROUNDING);
+    // not flagged: a receiver near the sideline
+    CHECK(snap_user_pass("FOUR VERTS", 45));
+    g_m.cfg.pen_freq = 2;
+    receivers_to_the_middle(g_m);
+    g_m.fp[g_m.qb].p = g_m.world(-5.0f, 0.0f);
+    g_m.fp[6].p = Vec2(g_m.los_x + g_m.dir * 12.0f, 3.0f);
+    fixture::tap(g_m, K_0);
+    CHECK(g_m.pass_thrown);
+    CHECK(g_m.pen.type != PEN_GROUNDING);
+    // the ball is not catchable: it lands out of bounds and the pass is incomplete
+    for (int i = 0; i < 150 && g_m.phase == MP_LIVE; i++) fixture::step(g_m);
+    CHECK(g_m.phase != MP_LIVE);
+    CHECK_EQ(g_m.out.end, END_INCOMPLETE);
+}
+
 TEST(a_thrown_pass_is_always_resolved) {
     int complete = 0, incomplete = 0, intercepted = 0;
     for (uint32_t s = 0; s < 12; s++) {

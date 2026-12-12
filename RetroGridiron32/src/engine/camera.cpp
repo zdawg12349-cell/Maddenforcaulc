@@ -1,11 +1,15 @@
 #include "camera.h"
 
-void Camera::setup(int viewport_w, int viewport_h) {
-    vp_w = viewport_w; vp_h = viewport_h;
+void Camera::basis() {
     fwd = (target - eye).norm();
     Vec3f worldUp(0, 0, 1);
     right = fwd.cross(worldUp).norm();
     up = right.cross(fwd);
+}
+
+void Camera::setup(int viewport_w, int viewport_h) {
+    vp_w = viewport_w; vp_h = viewport_h;
+    basis();
     cx = vp_w * 0.5f;
     cy = vp_h * 0.5f;
     focal = cx / tanf(fov_deg * 0.5f * RG_PI / 180.0f);
@@ -70,4 +74,5 @@ void CameraRig::update(CamMode mode, float dir, Vec3f f, Vec3f s, float dt, floa
     cam.eye = eye_s;
     cam.target = tgt_s;
     cam.fov_deg = cam.fov_deg + (fov - cam.fov_deg) * k;
+    cam.basis();
 }

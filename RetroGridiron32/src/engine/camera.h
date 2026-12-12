@@ -12,6 +12,10 @@ struct Camera {
     float cx, cy;
     int vp_w, vp_h;
     M34 view;               // fixed-point world->camera
+    // right / up / fwd from eye and target. The game reads right and fwd to turn
+    // the arrow keys into field directions, so the rig keeps them current
+    // without waiting for a frame to be drawn.
+    void basis();
     void setup(int viewport_w, int viewport_h);
     // float path (static geometry)
     Vec3f to_cam(const Vec3f& w) const {

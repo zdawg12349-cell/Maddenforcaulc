@@ -240,11 +240,45 @@ void Match::throw_pass(int target, int type, int place) {
     if (pc.dist > 25) stadium::set_excitement(0.6f);
 }
 
+// A throw-away lands out of bounds. It goes beyond the receiver nearest a
+// sideline when one is within reach, so a receiver is "in the area" as the
+// rules require, otherwise at the QB's sideline 6 yards downfield. From inside
+// the tackle box with no receiver within GROUNDING_AREA yards of where the
+// ball lands, it is intentional grounding.
+static const float GROUNDING_AREA = 10.0f;
+static const float THROWAWAY_OOB = 3.0f;   // yards beyond the sideline: nobody can catch it
+
+bool Match::throw_away_target(Vec2* out) const {
+    const FieldPlayer& Q = fp[carrier >= 0 ? carrier : qb];
+    bool qb_left = Q.p.y > FIELD_W * 0.5f;
+    Vec2 tgt(los_x + dir * 6.0f, qb_left ? FIELD_W + THROWAWAY_OOB : -THROWAWAY_OOB);
+    int best = -1;
+    float bd = GROUNDING_AREA - THROWAWAY_OOB;   // receivers this close to a sideline qualify
+    for (int i = 6; i <= 10; i++) {
+        const FieldPlayer& R = fp[i];
+        if (R.pid < 0 || !R.eligible || R.st == S_GROUND || !in_field(R.p)) continue;
+        if ((R.p - Q.p).len() > 40.0f) continue;                  // out of throwing range
+        float side_d = rg_min(R.p.y, FIELD_W - R.p.y);
+        if (side_d < bd) { bd = side_d; best = i; }
+    }
+    if (best >= 0) {
+        const FieldPlayer& R = fp[best];
+        bool left = R.p.y > FIELD_W * 0.5f;
+        float x = rg_clamp(R.p.x + dir * 2.0f, -9.0f, 109.0f);
+        tgt = Vec2(x, left ? FIELD_W + THROWAWAY_OOB : -THROWAWAY_OOB);
+    }
+    *out = tgt;
+    if (fabsf(rel(Q.p).y) >= 3.6f) return true;                   // outside the tackle box
+    for (int i = 6; i <= 10; i++)
+        if (fp[i].pid >= 0 && fp[i].eligible && (fp[i].p - tgt).len() < GROUNDING_AREA) return true;
+    return false;
+}
+
 void Match::throw_away() {
     if (carrier < 0 || pass_thrown) return;
     FieldPlayer& Q = fp[carrier];
-    float sy = Q.p.y > FIELD_W * 0.5f ? FIELD_W + 4.0f : -4.0f;
-    Vec2 tgt(los_x + dir * 6.0f, sy);
+    Vec2 tgt;
+    bool legal = throw_away_target(&tgt);
     Vec3f from(Q.p.x, Q.p.y, 2.0f), to(tgt.x, tgt.y, 1.0f);
     ball.flight_T = ballphys::solve_launch(from, to, 17.0f, ball.v);
     ball.p = from;
@@ -263,14 +297,7 @@ void Match::throw_away() {
     Q.anim_t = 0;
     Q.st = S_THROW;
     Q.st_t = 0.3f;
-    // intentional grounding: inside the tackle box with no receiver around
-    bool box = fabsf(rel(Q.p).y) < 3.6f;
-    if (box && cfg.pen_freq > 0) {
-        bool near = false;
-        for (int i = 6; i <= 10; i++)
-            if (fp[i].eligible && (fp[i].p - tgt).len() < 9.0f) near = true;
-        if (!near) throw_flag(PEN_GROUNDING, Q.team, Q.number, Q.p.x);
-    }
+    if (!legal && cfg.pen_freq > 0) throw_flag(PEN_GROUNDING, Q.team, Q.number, Q.p.x);
 }
 
 // --------------------------------------------------------- run mechanics
@@ -475,8 +502,16 @@ void Match::ai_qb(int i, float dt) {
         else if (pressure > 0.8f || since > 3.3f) {
             bool mobile = A(Q, AT_SPD) > 76 || g_teams[cfg.team[Q.team]].off_style == OS_SPREAD_OPTION;
             if (mobile && !qb_scramble && rng.chance(0.5f)) { qb_scramble = true; return; }
+            // throw it away when that is legal. From the pocket with nobody in the
+            // area, escape it first (outside the tackle box any throw-away is
+            // legal, or he runs); throwing it away from the pocket anyway is the
+            // very last resort.
+            Vec2 spot;
+            bool legal = throw_away_target(&spot);
             bool outside = fabsf(rel(Q.p).y) > 3.6f;
-            if (outside || since > 3.6f || pressure > 0.9f) { throw_away(); return; }
+            if (legal && (outside || since > 3.6f || pressure > 0.9f)) { throw_away(); return; }
+            if (!legal && !qb_scramble && since > 3.8f) { qb_scramble = true; return; }
+            if (!legal && since > 6.0f) { throw_away(); return; }
         }
     }
     if (target < 0) return;
@@ -1011,6 +1046,46 @@ void Match::ai_rusher(int i, float dt) {
     D.sprint = true;
 }
 
+// ------------------------------------------------- pass interference
+// Physics keeps players 0.7 yd apart (centre to centre), so "in contact" means
+// within CONTACT_D. Contact more than 0.3 s before the ball arrives can draw a
+// flag; after that both players may play the ball.
+//  - defensive PI: a defender trailing or beside the targeted receiver plays
+//    through him. Likelier when the user steers the defender into him.
+//  - offensive PI: the receiver pushes off a defender who is between him and
+//    the ball. Likelier for a user receiver fighting for it (aggressive catch).
+// Low awareness makes both likelier; the penalty setting scales them.
+static const float CONTACT_D = 0.78f;
+
+void Match::pass_interference_checks(float dt) {
+    if (!pass_thrown || ball.state != BS_PASS || ball.target < 0 || cfg.pen_freq == 0 || flag_thrown) return;
+    if (ball.flight_T - ball.t <= 0.3f) return;
+    FieldPlayer& R = fp[ball.target];
+    if (R.pid < 0 || R.st == S_GROUND) return;
+    Vec2 aim(ball.aim.x, ball.aim.y);
+    Vec2 to_ball = aim - R.p;
+    float scale = penalty_freq_scale(cfg.pen_freq) * dt * 10.0f;
+    for (int j = 0; j < NFP; j++) {
+        FieldPlayer& D = fp[j];
+        if (D.pid < 0 || D.team == R.team || D.st == S_GROUND) continue;
+        Vec2 d = D.p - R.p;
+        if (d.len() > CONTACT_D) continue;
+        if (d.dot(to_ball) > 0) {
+            float base = R.user && !cpu_only ? (R.catch_type == CT_AGGRESSIVE ? 0.20f : 0.08f) : 0.03f;
+            if (rng.unit() < base * (1.2f - A(R, AT_AWR) / 100.0f) * scale) {
+                throw_flag(PEN_OPI, R.team, R.number, R.p.x);
+                return;
+            }
+        } else {
+            float base = D.user && user_steered && !cpu_only ? 0.25f : 0.06f;
+            if (rng.unit() < base * (1.25f - A(D, AT_AWR) / 100.0f) * scale) {
+                throw_flag(PEN_DPI, D.team, D.number, aim.x);
+                return;
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------- coverage
 void Match::ai_coverage(int i, float dt) {
     FieldPlayer& D = fp[i];
@@ -1038,12 +1113,7 @@ void Match::ai_coverage(int i, float dt) {
             Vec2 to = mine && !can ? fp[D.tgt].p : aim;
             steer(D, to, 1.0f, false);
             D.sprint = true;
-            // pass interference: contact before the ball arrives
-            if (mine && ball.target >= 0 && (fp[ball.target].p - D.p).len() < 0.6f && T > 0.25f && cfg.pen_freq > 0 && !flag_thrown) {
-                float p = (D.user ? 0.25f : 0.08f) * (1.25f - A(D, AT_AWR) / 100.0f) * penalty_freq_scale(cfg.pen_freq) * dt * 10.0f;
-                if (rng.unit() < p) throw_flag(PEN_DPI, D.team, D.number, aim.x);
-            }
-            return;
+            return;   // contact on the way is judged in pass_interference_checks()
         }
     }
     if (D.job == J_MAN) {
@@ -1066,8 +1136,10 @@ void Match::ai_coverage(int i, float dt) {
         if (l > 3.0f) want = d * (D.top / l);
         D.want = want;
         D.sprint = true;
-        // defensive holding: grabbing a receiver who is getting away
-        if (l < 0.8f && R.v.len() > D.v.len() + 1.0f && yards_past_los(R.p) > 5.0f && !pass_thrown && cfg.pen_freq > 0) {
+        // defensive holding: grabbing a receiver who is getting away from him
+        // (contact, the receiver faster, beyond the 5-yard contact zone)
+        if ((R.p - D.p).len() < CONTACT_D && R.v.len() > D.v.len() + 0.8f && yards_past_los(R.p) > 5.0f && !pass_thrown &&
+            cfg.pen_freq > 0) {
             float p = 0.25f * (1.2f - A(D, AT_MCV) / 100.0f) * penalty_freq_scale(cfg.pen_freq) * dt;
             if (rng.unit() < p) throw_flag(PEN_HOLDING_DEF, D.team, D.number, D.p.x);
         }

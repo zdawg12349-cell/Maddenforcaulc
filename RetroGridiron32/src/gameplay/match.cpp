@@ -836,6 +836,20 @@ void Match::maybe_presnap_penalty() {
         pen.type = PEN_ILLEGAL_FORMATION;
         pen.team = (int8_t)off_team;
         pen.player_num = fp[rng.range(6, 10)].number;
+        return;
+    }
+    // a CPU defensive lineman jumps into the neutral zone (a user defender only
+    // commits this by moving across the line himself)
+    bool user_def = cfg.user_team == def_team && cfg.user_team >= 0 && !cpu_only;
+    if (!user_def) {
+        float dl = 0;
+        for (int i = 0; i < 4; i++) dl += A(fp[DEF0 + i], AT_AWR);
+        dl /= 4;
+        if (rng.unit() < 0.005f * k * (1.35f - dl / 100.0f)) {
+            pen.type = PEN_OFFSIDE;
+            pen.team = (int8_t)def_team;
+            pen.player_num = fp[DEF0 + rng.range(0, 3)].number;
+        }
     }
 }
 
@@ -968,6 +982,9 @@ void Match::step_presnap(float dt) {
                     int who = 1;
                     for (int i = 1; i <= 5; i++) if (fp[i].number == pen.player_num) who = i;
                     fp[who].p = fp[who].p + Vec2(dir * 0.6f, 0);
+                } else if (pen.type == PEN_OFFSIDE) {
+                    for (int i = DEF0; i < DEF0 + 4; i++)   // the jumper ends up in the neutral zone
+                        if (fp[i].number == pen.player_num) { fp[i].p = fp[i].p + Vec2(-dir * 0.8f, 0); break; }
                 }
                 phase = MP_DEAD;
                 phase_t = 0;
@@ -1048,6 +1065,7 @@ void Match::step_live(float dt) {
     if (phase != MP_LIVE) return;
     pass_pro_assign(*this);
     run_block_assign(*this);
+    user_steered = false;
     for (int i = 0; i < NFP; i++) {
         FieldPlayer& f = fp[i];
         if (f.pid < 0) continue;
@@ -1061,6 +1079,7 @@ void Match::step_live(float dt) {
         if (f.user && !cpu_only) user_control(dt);
         else ai_player(i, dt);
     }
+    pass_interference_checks(dt);
     engagements(dt);
     physics(dt);
     ball_update(dt);
@@ -2100,6 +2119,7 @@ void Match::user_control(float dt) {
     FieldPlayer& f = fp[user_idx];
     int dx, dy;
     input::direction(&dx, &dy);
+    user_steered = dx != 0 || dy != 0;
     Vec3f r3 = rig.cam.right, f3 = rig.cam.fwd;
     Vec2 rr = Vec2(r3.x, r3.y).norm(), ff = Vec2(f3.x, f3.y).norm();
     Vec2 w = (rr * (float)dx + ff * (float)dy).norm();

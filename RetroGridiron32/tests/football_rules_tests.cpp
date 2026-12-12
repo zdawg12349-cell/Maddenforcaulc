@@ -1,6 +1,7 @@
 // Football rules engine: downs and distance, scoring, kicks, possession,
-// clock, quarters, overtime and penalty enforcement (gameplay/rules.cpp).
-#include "test_common.h"
+// clock, quarters, overtime and penalty enforcement (gameplay/rules.cpp), and
+// the officiating of real games: which fouls the on-field play draws.
+#include "match_fixture.h"
 #include "gameplay/rules.h"
 
 // ------------------------------------------------------------------ helpers
@@ -820,6 +821,31 @@ TEST(offended_team_accepts_or_declines) {
     CHECK_EQ(t.down, 1);
 }
 
+TEST(offensive_pass_interference) {
+    // 2nd and 10 at the 40, a 25-yard catch comes back: 10 yards from the
+    // previous spot and the down is replayed (2nd and 20)
+    GameState g = scrimmage(0, 40, 2, 10);
+    rules_apply(g, with_pen(ended(g, END_DOWN, 0, 65), PEN_OPI, 0));
+    CHECK(g.last_pen_accepted);
+    CHECK_EQ(g.possession, 0);
+    CHECK_NEAR(g.los, 30, 1e-4);
+    CHECK_EQ(g.down, 2);
+    CHECK_NEAR(g.fd, 50, 1e-4);
+    CHECK(!(g.events & EV_FIRST_DOWN));
+    // intercepted on the same play: the defense keeps the ball and declines
+    GameState i = scrimmage(0, 40, 2, 10);
+    rules_apply(i, with_pen(ended(i, END_DOWN, 1, 45), PEN_OPI, 0));
+    CHECK(!i.last_pen_accepted);
+    CHECK(i.events & EV_PEN_DECLINED);
+    CHECK_EQ(i.possession, 1);
+    // backed up at the 8: half the distance to the goal
+    GameState h = scrimmage(0, 8, 1, 10);
+    rules_apply(h, with_pen(ended(h, END_DOWN, 0, 30), PEN_OPI, 0));
+    CHECK(h.last_pen_accepted);
+    CHECK_NEAR(h.los, 4, 1e-4);
+    CHECK_EQ(h.down, 1);
+}
+
 TEST(spot_fouls_and_half_the_distance) {
     // pass interference 30 yards downfield: ball at the spot, first down
     GameState g = scrimmage(0, 30, 3, 8);
@@ -1039,6 +1065,113 @@ TEST(randomised_games_always_finish_in_a_valid_state) {
     CHECK(overtime > 0);          // the random games do reach overtime ...
     CHECK_EQ(playoff_ties, 0);    // ... and playoff games never end tied
     CHECK(ties < overtime);
+}
+
+// ---------------------------------------------------------- officiating
+// Fouls come from what players do (a beaten blocker grabs, a defender plays
+// through a receiver, a lineman jumps...). Over a batch of CPU-vs-CPU games at
+// the normal penalty setting every behaviour-based foul must actually be
+// called, at believable rates for games of about 68 snaps.
+TEST(behaviour_based_fouls_are_called_in_real_games) {
+    fixture::init_engine();
+    const int GAMES = 40;
+    long called[PEN_COUNT] = {0};
+    static Match m;
+    for (int g = 0; g < GAMES; g++) {
+        fixture::start_cpu_match(m, g % 32, (g * 7 + 5) % 32, 240, 9000 + g);
+        int prev_phase = -1;
+        for (long k = 0; k < 400000 && m.phase != MP_OVER; k++) {
+            fixture::step(m);
+            if (m.phase == MP_RESULT && prev_phase != MP_RESULT && (m.gs.events & EV_PENALTY)) {
+                CHECK(m.gs.last_pen.type > PEN_NONE && m.gs.last_pen.type < PEN_COUNT);
+                called[m.gs.last_pen.type]++;
+            }
+            prev_phase = m.phase;
+        }
+        CHECK_EQ(m.phase, MP_OVER);
+    }
+    const int behaviour[] = {PEN_FALSE_START, PEN_OFFSIDE, PEN_HOLDING_OFF, PEN_HOLDING_DEF, PEN_DPI, PEN_OPI,
+                             PEN_ROUGHING_PASSER, PEN_FACEMASK, PEN_UNSPORTSMANLIKE};
+    for (size_t i = 0; i < sizeof behaviour / sizeof behaviour[0]; i++) {
+        int t = behaviour[i];
+        if (!(called[t] >= 1)) printf("    never called: %s\n", penalty_name(t));
+        CHECK(called[t] >= 1);
+        CHECK(called[t] <= GAMES * 3 / 2);   // at most 1.5 per game of any one foul
+    }
+    // a sensible CPU quarterback escapes the pocket instead of grounding it
+    CHECK(called[PEN_GROUNDING] <= GAMES / 10);
+    long total = 0;
+    for (int t = 1; t < PEN_COUNT; t++) total += called[t];
+    CHECK(total >= GAMES * 1 && total <= GAMES * 5);   // 1..5 flags per game in all
+}
+
+// First and 10 at the offense's 40 with the user on `user_team`; returns once
+// both calls are in and the teams are set at the line (MP_PRESNAP).
+static bool user_at_the_line(Match& m, int user_team, uint32_t seed) {
+    fixture::start_match(m, 5, 20, 240, seed, user_team, 2);
+    m.gs.phase = PH_PLAY;
+    m.gs.possession = 0;
+    m.gs.los = 40;
+    m.gs.fd = 50;
+    m.gs.down = 1;
+    m.gs.clock_running = false;
+    for (int i = 0; i < 600 && m.phase != MP_PRESNAP; i++) {
+        if (m.needs_user_call()) {
+            PlayCall c;
+            memset(&c, 0, sizeof c);
+            c.kind = CALL_PLAY;
+            c.off_play = (int16_t)fixture::find_off_play("FOUR VERTS");
+            c.def_play = 0;
+            m.submit_call(c);
+        }
+        fixture::step(m);
+    }
+    return m.phase == MP_PRESNAP;
+}
+
+// steps until the next play call, returning the foul that was enforced
+static int enforced_foul(Match& m) {
+    int foul = PEN_NONE;
+    for (int i = 0; i < 900 && m.phase != MP_CALL; i++) {
+        fixture::step(m);
+        if (m.phase == MP_RESULT && (m.gs.events & EV_PENALTY)) foul = m.gs.last_pen.type;
+    }
+    return foul;
+}
+
+TEST(the_play_clock_runs_out_on_a_user_who_never_snaps) {
+    static Match m;
+    CHECK(user_at_the_line(m, 0, 61));
+    CHECK_EQ(enforced_foul(m), PEN_DELAY_OF_GAME);
+    CHECK_EQ(m.phase, MP_CALL);
+    CHECK_NEAR(m.gs.los, 35, 1e-3);      // 5 yards back, down replayed: 1st and 15
+    CHECK_EQ(m.gs.down, 1);
+    CHECK_NEAR(m.gs.fd, 50, 1e-3);
+}
+
+TEST(a_user_defender_across_the_line_before_the_snap) {
+    static Match m;
+    static const Key dirs[4] = {K_UP, K_DOWN, K_LEFT, K_RIGHT};
+    // wide of the line: offside. Over the ball: encroachment (contact with a lineman).
+    const float lateral[2] = {9.0f, 0.4f};
+    const int want[2] = {PEN_OFFSIDE, PEN_ENCROACHMENT};
+    for (int c = 0; c < 2; c++) {
+        CHECK(user_at_the_line(m, 1, 70 + c));
+        CHECK(m.user_idx >= DEF0);
+        // the arrows move relative to the camera: try each until he crosses
+        for (int k = 0; k < 4 && m.pen.type == PEN_NONE && m.phase == MP_PRESNAP; k++) {
+            m.fp[m.user_idx].p = m.world(0.3f, lateral[c]);
+            input::inject(dirs[k], true);
+            for (int s2 = 0; s2 < 8 && m.pen.type == PEN_NONE; s2++) fixture::step(m);
+            input::inject(dirs[k], false);
+            fixture::step(m);
+        }
+        CHECK_EQ(m.pen.type, want[c]);
+        CHECK_EQ(enforced_foul(m), want[c]);
+        CHECK_NEAR(m.gs.los, 45, 1e-3);   // 5 yards for the offense: 1st and 5
+        CHECK_EQ(m.gs.down, 1);
+        CHECK_EQ(m.gs.possession, 0);
+    }
 }
 
 RG_TEST_MAIN("football_rules_tests")

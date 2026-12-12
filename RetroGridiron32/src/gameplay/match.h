@@ -246,6 +246,7 @@ struct Match {
     bool over() const { return gs.phase == PH_GAME_OVER && phase == MP_OVER; }
     void auto_play_all(bool on) { cpu_only = on; }
     bool cpu_only;
+    bool user_steered;           // the user moved their player with the arrows this tick
 
     // internals (match.cpp / match_ai.cpp / match_kick.cpp)
     void begin_lineup();
@@ -267,6 +268,7 @@ struct Match {
     void ai_rusher(int i, float dt);
     void ai_coverage(int i, float dt);
     void ai_route(int i, float dt);
+    void pass_interference_checks(float dt);   // contact before a pass arrives (both sides)
     void ai_pursuit(int i, float dt);
     void ai_kick(int i, float dt);
     void user_control(float dt);
@@ -279,6 +281,7 @@ struct Match {
     void handoff_logic(float dt);
     void throw_pass(int target, int type, int place);
     void throw_away();
+    bool throw_away_target(Vec2* out) const;   // where a throw-away goes; false = it would be grounding
     void kick_ball(float power, float accuracy);
     void punt_logic(float dt);
     void kickoff_logic(float dt);
