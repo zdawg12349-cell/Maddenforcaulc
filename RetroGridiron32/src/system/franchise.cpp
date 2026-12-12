@@ -1063,10 +1063,10 @@ bool fr_trade_accept(const Franchise& F, int other, const uint16_t* give, int ng
     if (oc < 24 || uc < 24) { snprintf(why, n, "ROSTER WOULD BE TOO SMALL"); return false; }
     static const float margin[3] = {1.0f, 1.1f, 1.25f};
     if (vg < (int)(vr * margin[rg_clamp((int)F.difficulty, 0, 2)])) {
-        snprintf(why, n, "%s WANT MORE VALUE (%d VS %d)", g_teams[other].abbr, vg, vr);
+        snprintf(why, n, "%s WANTS MORE VALUE (%d VS %d)", g_teams[other].abbr, vg, vr);
         return false;
     }
-    snprintf(why, n, "%s ACCEPT THE TRADE", g_teams[other].abbr);
+    snprintf(why, n, "%s WILL ACCEPT THIS TRADE", g_teams[other].abbr);
     return true;
 }
 

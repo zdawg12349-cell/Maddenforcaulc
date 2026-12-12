@@ -386,9 +386,17 @@ void PlayCallUI::draw(const Match& m) {
     hline(0, SCREEN_W - 1, PY, col::gold);
     int user = m.cfg.user_team < 0 ? 0 : m.cfg.user_team;
     const TeamInfo& ti = g_teams[m.cfg.team[user]];
-    // title strip
-    gradient_v(0, PY - 14, 150, 14, ti.primary, c565_scale(ti.primary, 150));
-    const char* title = audible ? "AUDIBLE" : (side == 0 ? "OFFENSE" : "DEFENSE");
+    // title strip: team band on the left, compact score / clock on the right
+    // (the scoreboard strip is replaced by key hints while calling plays)
+    char sc[48], clk[12];
+    clock_str(m.gs.clock, clk, sizeof clk);
+    snprintf(sc, sizeof sc, "%s %d  %s %d  %s %s", g_teams[m.cfg.team[1]].abbr, m.gs.score[1], g_teams[m.cfg.team[0]].abbr,
+             m.gs.score[0], quarter_str(m.gs.quarter), clk);
+    int sw = text_width(sc) + 10;
+    gradient_v(0, PY - 14, SCREEN_W - sw, 14, ti.primary, c565_scale(ti.primary, 150));
+    fill_rect(SCREEN_W - sw, PY - 14, sw, 14, rgb565(10, 12, 22));
+    text(SCREEN_W - sw + 5, PY - 11, sc, col::white);
+    const char* title = audible ? "AUDIBLE" : (mode == M_KICKOFF ? "KICKING" : (side == 0 ? "OFFENSE" : "DEFENSE"));
     text_shadow(5, PY - 11, title, col::white);
     char sit[48], dn[20], spot[20];
     down_str(m.gs, dn, sizeof dn);
@@ -397,17 +405,7 @@ void PlayCallUI::draw(const Match& m) {
         spot_str(m.gs, g_teams[m.cfg.team[pos]].abbr, g_teams[m.cfg.team[1 - pos]].abbr, spot, sizeof spot);
         snprintf(sit, sizeof sit, "%s  %s", dn, spot);
     } else snprintf(sit, sizeof sit, "%s", dn);
-    text(62, PY - 11, sit, col::yellow);
-    // compact score / clock (the scoreboard strip is replaced by key hints here)
-    {
-        char sc[48], clk[12];
-        clock_str(m.gs.clock, clk, sizeof clk);
-        snprintf(sc, sizeof sc, "%s %d  %s %d  %s %s", g_teams[m.cfg.team[1]].abbr, m.gs.score[1], g_teams[m.cfg.team[0]].abbr,
-                 m.gs.score[0], quarter_str(m.gs.quarter), clk);
-        int w = text_width(sc) + 10;
-        fill_rect(SCREEN_W - w, PY - 14, w, 14, rgb565(10, 12, 22));
-        text(SCREEN_W - w + 5, PY - 11, sc, col::white);
-    }
+    text_shadow(62, PY - 11, sit, col::yellow);
 
     if (mode == M_KICKOFF || (mode == M_PAT && !two_point)) {
         static const char* ko[2] = {"KICKOFF", "ONSIDE KICK"};

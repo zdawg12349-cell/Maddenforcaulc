@@ -28,6 +28,9 @@ void rating_bar(int x, int y, int w, int v);
 void rating_box(int x, int y, int v);   // small coloured number box
 void team_strip(int team, int x, int y, int w, int h);   // team colour band with emblem
 void scroll_bar(int x, int y, int h, int top, int rows, int n);
+// word-wrapped text: at most max_chars per line and max_lines lines; returns the lines used
+int text_wrap(int x, int y, const char* s, int max_chars, int max_lines, uint16_t c, int line_h = 10);
+int wrap_count(const char* s, int max_chars);   // lines text_wrap would need
 
 // Vertical list state: selection with wrap-around, paging and auto-scroll.
 struct List {

@@ -461,11 +461,13 @@ void scr_fr_hub(bool enter) {
     // news
     ui::panel(164, 108, 150, 104);
     text(170, 112, "NEWS", col::gold);
-    for (int i = 0; i < F.nnews && i < 8; i++) {
-        // wrap long lines at 23 characters
-        char line[26];
-        snprintf(line, sizeof line, "%.23s", F.news[i]);
-        text(170, 123 + i * 11, line, i == 0 ? col::white : col::lgray);
+    // newest first, word-wrapped to the panel; as many items as fit
+    int ny = 123, nbottom = 210;   // the panel ends at y 212
+    for (int i = 0; i < F.nnews; i++) {
+        int need = ui::wrap_count(F.news[i], 23);
+        if (ny + need * 10 > nbottom) break;   // only whole items
+        ui::text_wrap(170, ny, F.news[i], 23, need, i == 0 ? col::white : col::lgray);
+        ny += need * 10 + 3;
     }
     ui::footer("ENTER SELECT  \x80\x81 MOVE  ESC MENU");
     conf.draw();
@@ -562,14 +564,15 @@ void scr_fr_standings(bool enter) {
     ui::header("STANDINGS", conf_name(conf));
     char b[80], rs[16];
     if (view == 0) {
-        text(8, 30, "TEAM          W-L-T    PCT  DIV  PF  PA STRK", col::gold);
+        // all four divisions on one page: the division initial heads each group of four
+        text(8, 30, "   TEAM          W-L-T    PCT  DIV  PF  PA STRK", col::gold);
         int y = 41;
         for (int d = 0; d < 4; d++) {
             int o[4];
             fr_division_order(F, conf, d, o);
-            snprintf(b, sizeof b, "%s %s", conf_abbr(conf), div_name(d));
-            text(8, y, b, col::cyan);
-            y += 10;
+            if (d > 0) hline(4, 315, y - 3, col::panel2);
+            char dn[2] = {div_name(d)[0], 0};
+            text(8, y, dn, col::cyan);
             for (int k = 0; k < 4; k++) {
                 int t = o[k];
                 const FrRecord& R = F.rec[t];
@@ -582,9 +585,9 @@ void scr_fr_standings(bool enter) {
                 else if (R.streak_l) snprintf(st, sizeof st, "L%d", R.streak_l);
                 else snprintf(st, sizeof st, "-");
                 snprintf(b, sizeof b, "%-12s %-8s %.3f %-4s %3d %3d %s", g_teams[t].name, rs, fr_win_pct(R), dv, R.pf, R.pa, st);
-                if (t == F.user_team) fill_rect(4, y - 1, 312, 10, col::panel2);
-                fill_rect(4, y, 2, 7, g_teams[t].primary);
-                text(8, y, b, t == F.user_team ? col::yellow : col::white);
+                if (t == F.user_team) fill_rect(16, y - 1, 300, 10, col::panel2);
+                fill_rect(16, y, 2, 7, g_teams[t].primary);
+                text(26, y, b, t == F.user_team ? col::yellow : col::white);
                 if (seed) {
                     char sd[4];
                     snprintf(sd, sizeof sd, "%d", seed);
@@ -592,7 +595,7 @@ void scr_fr_standings(bool enter) {
                 }
                 y += 10;
             }
-            y += 2;
+            y += 4;
         }
     } else {
         text(8, 30, "SEED TEAM          W-L-T    CONF   PF-PA", col::gold);
@@ -608,19 +611,20 @@ void scr_fr_standings(bool enter) {
             snprintf(cr, sizeof cr, "%d-%d", R.cw, R.cl);
             if (seed) snprintf(sd, sizeof sd, "%d", seed); else snprintf(sd, sizeof sd, "-");
             snprintf(b, sizeof b, "%-4s %-13s %-8s %-6s %+d", sd, g_teams[t].name, rs, cr, R.pf - R.pa);
-            int y = 41 + i * 11;
+            int y = 41 + i * 10;
             if (i == 7) hline(4, 315, y - 2, col::red);   // playoff cut line
             if (t == F.user_team) fill_rect(4, y - 1, 312, 10, col::panel2);
             text(8, y, b, seed ? col::white : col::lgray);
         }
     }
-    text(8, 214, F.phase == FP_REGULAR ? "SEEDS ARE PROJECTED" : "FINAL SEEDS", col::lgray);
+    text(8, 215, F.phase == FP_REGULAR ? "SEEDS ARE PROJECTED (RIGHT COLUMN)" : "FINAL SEEDS (RIGHT COLUMN)", col::lgray);
     ui::footer("\x82\x83 CONFERENCE  TAB DIVISIONS/PLAYOFF RACE  ESC BACK");
 }
 
 // ======================================================================
 //                         ROSTER & DEPTH CHART
 // ======================================================================
+static const char* dev_short(int d) { static const char* n[4] = {"NORM", "STAR", "SUPR", "X-FC"}; return n[rg_clamp(d, 0, 3)]; }
 static const char* dev_name(int d) { static const char* n[4] = {"NORMAL", "STAR", "SUPERSTAR", "X-FACTOR"}; return n[rg_clamp(d, 0, 3)]; }
 
 void scr_fr_roster(bool enter) {
@@ -785,11 +789,17 @@ void scr_fr_roster(bool enter) {
             const Player& P = L.players[id];
             char nm[24];
             player_name(P, nm, sizeof nm);
-            snprintf(b, sizeof b, "%-16s %s", nm, pos_name(P.pos));
+            snprintf(b, sizeof b, "%-16s", nm);
             text(70, y + 6, b, P.injury ? col::red : col::white);
+            // players filling in from another position are marked as emergency depth
+            bool out_of_pos = P.pos != pos;
+            text(172, y + 6, pos_name(P.pos), out_of_pos ? col::orange : col::white);
+            if (out_of_pos) text(196, y + 6, "EMERG", col::orange);
+            else if (P.injury) text(196, y + 6, "INJ", col::red);
             ui::rating_box(254, y + 4, ovr_at(P, pos));
         }
-        text_center(160, 192, "INJURED PLAYERS ARE SKIPPED AUTOMATICALLY", col::lgray, 1, false);
+        text_center(160, 190, "INJURED PLAYERS ARE SKIPPED AUTOMATICALLY", col::lgray, 1, false);
+        text_center(160, 202, "EMERG = BACKUP FROM ANOTHER POSITION", col::orange, 1, false);
         ui::footer("\x82\x83 POSITION  ENTER CHANGE  A AUTO  TAB ROSTER");
     }
     conf.draw();
@@ -1009,7 +1019,8 @@ void scr_fr_fa(bool enter) {
         snprintf(b, sizeof b, "YOU HAVE %d", roster_count_pos(L, ut, filter));
         text_right(314, 30, b, col::lgray);
     }
-    text(8, 41, "POS  NAME              AGE  DEV        OVR", col::lgray);
+    text(8, 41, "POS  NAME              AGE  DEV", col::lgray);
+    text(290, 41, "OVR", col::lgray);
     for (int r = 0; r < l.rows && l.top + r < n; r++) {
         int i = l.top + r;
         const Player& P = L.players[fa[i]];
@@ -1095,7 +1106,7 @@ void scr_fr_draft(bool enter) {
         snprintf(b, sizeof b, "ON THE CLOCK: %s %s", g_teams[on_clock].city, g_teams[on_clock].name);
         text(10, 34, b, on_clock == ut ? col::yellow : col::white);
     }
-    text(8, 50, "POS  NAME              AGE  DEV        OVR", col::lgray);
+    text(8, 50, "POS  NAME          AGE DEV", col::lgray);
     char b[64];
     for (int r = 0; r < l.rows && l.top + r < n; r++) {
         int i = l.top + r;
@@ -1104,7 +1115,7 @@ void scr_fr_draft(bool enter) {
         if (i == l.sel) fill_rect(4, y - 1, 200, 10, col::panel2);
         char nm[24];
         player_name(P, nm, sizeof nm);
-        snprintf(b, sizeof b, "%-4s %-16.16s %2d %-5.5s", pos_name(P.pos), nm, P.age, dev_name(P.dev));
+        snprintf(b, sizeof b, "%-4s %-14.14s %2d %s", pos_name(P.pos), nm, P.age, dev_short(P.dev));
         text(8, y, b, col::white);
         ui::rating_box(184, y - 1, P.ovr);
     }

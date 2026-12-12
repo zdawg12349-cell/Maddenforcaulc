@@ -86,6 +86,12 @@ void Match::start(const MatchSetup& s) {
     phase = MP_CALL;
     ball.state = BS_DEAD;
     ball_y = FIELD_W * 0.5f;
+    // frame the opening kickoff while it is being called
+    off_team = gs.possession;
+    def_team = 1 - off_team;
+    dir = team_dir(gs, off_team);
+    los_x = ::los_x(gs);
+    ball.p = Vec3f(los_x, ball_y, 0);
     show_play_art = true;
     s_off_ready = s_def_ready = false;
     char buf[44];

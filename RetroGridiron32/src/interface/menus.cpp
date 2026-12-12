@@ -80,11 +80,12 @@ static void model_viewer(int team, int kind, int body, float t, int number_seed)
     clear_depth();
     float a = t * 0.8f;
     s_cam.fov_deg = 40;
-    // the model stands at the origin; aim left of it so it appears on the right of the screen
-    s_cam.eye = Vec3f(cosf(a) * 6.2f, sinf(a) * 6.2f, 1.6f);
+    // the model stands at the origin; the camera aims to its left (side points to
+    // screen-left) so the model appears on the right, clear of the text column
+    s_cam.eye = Vec3f(cosf(a) * 7.0f, sinf(a) * 7.0f, 1.5f);
     Vec3f dirv = Vec3f(-cosf(a), -sinf(a), 0);
     Vec3f side = Vec3f(-dirv.y, dirv.x, 0);
-    s_cam.target = Vec3f(side.x * -1.6f, side.y * -1.6f, 1.0f);
+    s_cam.target = Vec3f(side.x * 2.0f, side.y * 2.0f, 0.95f);
     r3d::begin(s_cam, SCREEN_H);
     r3d::ground_ellipse(0, 0, 1.4f, 1.4f, rgb565(30, 40, 70), 20);
     CharacterVisual v = CharacterVisual();
@@ -681,7 +682,7 @@ void scr_memory(bool enter) {
         {"FRAME + DEPTH BUFFER", (uint32_t)gfx::memory_bytes()},
         {"LEAGUE (PLAY NOW)", (uint32_t)sizeof(League)},
         {"MATCH STATE", (uint32_t)sizeof(Match)},
-        {"FRANCHISE (WHEN OPEN)", g_fr ? (uint32_t)sizeof(Franchise) : 0},
+        {g_fr ? "FRANCHISE (LOADED)" : "FRANCHISE (NOT LOADED)", (uint32_t)sizeof(Franchise)},
         {"CROWD", (uint32_t)stadium::crowd_memory_bytes()},
         {"CHARACTER MODELS", (uint32_t)character_memory_bytes()},
         {"FREE HEAP (PROBED)", heap},
@@ -692,6 +693,8 @@ void scr_memory(bool enter) {
         text(20, y, rows[i].n, col::lgray);
         if (rows[i].b >= 1024 * 1024) snprintf(b, sizeof b, "%u.%u MB", (unsigned)(rows[i].b >> 20), (unsigned)((rows[i].b & 0xFFFFF) * 10 >> 20));
         else snprintf(b, sizeof b, "%u KB", (unsigned)((rows[i].b + 1023) / 1024));
+        // the probe stops at 64 MB: more may be free (always the case on a PC)
+        if (i == 6 && rows[i].b >= (63u << 20)) snprintf(b + strlen(b), sizeof b - strlen(b), "+");
         text_right(300, y, b, i == 6 ? col::green : col::white);
     }
     snprintf(b, sizeof b, "CROWD %d PEOPLE (LIMIT 1 MB)", stadium::crowd_count());

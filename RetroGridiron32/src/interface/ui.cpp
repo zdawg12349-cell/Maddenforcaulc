@@ -55,7 +55,7 @@ void background(int variant) {
             hline(x0 + sh, x0 + sh + 39, y, c);
         }
     }
-    hline(0, SCREEN_W - 1, 168, rgb565(220, 220, 220));
+    hline(0, SCREEN_W - 1, 168, rgb565(70, 120, 80));   // faint sideline: it runs behind menu text
     // stadium light glows
     for (int i = 0; i < 4; i++) {
         int cx = 30 + i * 87;
@@ -154,6 +154,39 @@ void team_strip(int team, int x, int y, int w, int h) {
     int r = rg_min(h / 2 - 2, 14);
     draw_team_emblem(team, x + r + 4, y + h / 2, r);
 }
+
+// lines of at most max_chars, breaking at spaces; draws them when draw is set
+static int wrap_impl(int x, int y, const char* s, int max_chars, int max_lines, uint16_t c, int line_h, bool draw) {
+    char line[64];
+    max_chars = rg_clamp(max_chars, 1, (int)sizeof line - 1);
+    int lines = 0;
+    while (*s && lines < max_lines) {
+        while (*s == ' ') s++;
+        int len = (int)strlen(s);
+        int take = len;
+        if (len > max_chars) {
+            // break at the last space that fits; a single long word is cut
+            take = max_chars;
+            for (int i = max_chars; i > 0; i--)
+                if (s[i] == ' ') { take = i; break; }
+        }
+        if (take <= 0) break;
+        if (draw) {
+            memcpy(line, s, (size_t)take);
+            line[take] = 0;
+            text(x, y + lines * line_h, line, c);
+        }
+        lines++;
+        s += take;
+    }
+    return lines;
+}
+
+int text_wrap(int x, int y, const char* s, int max_chars, int max_lines, uint16_t c, int line_h) {
+    return wrap_impl(x, y, s, max_chars, max_lines, c, line_h, true);
+}
+
+int wrap_count(const char* s, int max_chars) { return wrap_impl(0, 0, s, max_chars, 1000, 0, 0, false); }
 
 void scroll_bar(int x, int y, int h, int top, int rows, int n) {
     if (n <= rows) return;

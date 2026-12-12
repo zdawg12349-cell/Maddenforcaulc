@@ -160,6 +160,13 @@ static void game_finished() {
     app::go(app::game_kind() == GK_DEMO ? SC_TITLE : SC_POSTGAME);
 }
 
+// key hints over the match view: the strip below the 3D view still holds the
+// scoreboard, which the footer only partly covers
+static void game_footer(const char* hint) {
+    fill_rect(0, MATCH_VIEW_H, SCREEN_W, SCREEN_H - MATCH_VIEW_H, rgb565(8, 10, 20));
+    ui::footer(hint);
+}
+
 static void draw_pause() {
     Match& m = g_match;
     darken_rect(0, 0, SCREEN_W, SCREEN_H);
@@ -167,7 +174,7 @@ static void draw_pause() {
         ui::panel(6, 6, SCREEN_W - 12, SCREEN_H - 26, col::gold);
         text_center(160, 12, controls_page_title(s_ctrl_page), col::gold, 1, false);
         draw_controls_page(s_ctrl_page, 28);
-        ui::footer("\x82\x83 PAGE  ESC BACK");
+        game_footer("\x82\x83 PAGE  ESC BACK");
         return;
     }
     ui::panel(70, 26, 180, 182, col::gold);
@@ -192,7 +199,7 @@ static void draw_pause() {
         }
         ui::menu_row(78, 62 + i * 16, 164, label, s_pause_list.sel == i, true, val[0] ? val : 0);
     }
-    ui::footer("ENTER SELECT  \x82\x83 CHANGE  ESC RESUME");
+    game_footer("ENTER SELECT  \x82\x83 CHANGE  ESC RESUME");
     s_confirm.draw();
 }
 
@@ -350,13 +357,22 @@ void scr_game(bool enter) {
 // ======================================================================
 //                               POSTGAME
 // ======================================================================
+// the team's leader in a category; a player needs at least one attempt to qualify,
+// so a rusher with negative yards still shows up when nobody gained any
 static const PlayerStats* best_line(const GameStats& st, int t, int what, int* pid) {
     const PlayerStats* best = 0;
     int bv = 0;
     for (int i = 0; i < st.n[t]; i++) {
         const PlayerStats& p = st.ps[t][i];
-        int v = what == 0 ? p.pass_att : (what == 1 ? p.rush_yds * 4 + p.rush_att : (what == 2 ? p.rec_yds * 4 + p.rec : p.tackles * 3 + p.sacks * 8 + p.ints * 10));
-        if (v > bv) { bv = v; best = &p; *pid = st.pid[t][i]; }
+        bool has;
+        int v;
+        switch (what) {
+        case 0: has = p.pass_att > 0; v = p.pass_att * 4 + p.pass_yds; break;
+        case 1: has = p.rush_att > 0; v = p.rush_yds * 4 + p.rush_att; break;
+        case 2: has = p.rec > 0; v = p.rec_yds * 4 + p.rec; break;
+        default: has = p.tackles + p.sacks + p.ints > 0; v = p.tackles * 3 + p.sacks * 8 + p.ints * 10; break;
+        }
+        if (has && (!best || v > bv)) { bv = v; best = &p; *pid = st.pid[t][i]; }
     }
     return best;
 }
