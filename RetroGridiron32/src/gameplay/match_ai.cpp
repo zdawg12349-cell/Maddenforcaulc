@@ -460,9 +460,9 @@ void Match::ai_qb(int i, float dt) {
     pressure = rg_clamp((3.2f - nd) / 2.6f, 0.0f, 1.0f);
     bool quick = op.qb == QB_DROP3 || op.qb == QB_SCREEN;
     float earliest = quick ? drop_time * 0.7f : drop_time * 0.9f;
-    if (play_t < earliest || nreads == 0) {
-        if (pressure > 0.9f && play_t > 0.5f && nreads > 0) {} else return;
-    }
+    // no read before the drop ends, unless heavy pressure forces an early one
+    bool forced_early = pressure > 0.9f && play_t > 0.5f && nreads > 0;
+    if ((play_t < earliest || nreads == 0) && !forced_early) return;
     float awr = A(Q, AT_AWR);
     float window = 0.35f + (1.0f - awr / 100.0f) * 0.55f;
     if (cfg.difficulty == 0) window += 0.15f;
@@ -1121,7 +1121,7 @@ void Match::ai_coverage(int i, float dt) {
         if (t < 0) { D.job = J_ZONE; D.zone = Z_HOOK_M; return; }
         FieldPlayer& R = fp[t];
         float tau = 0.45f - A(D, AT_MCV) * 0.0035f;
-        if (cfg.difficulty == 2 && !D.user) tau *= 0.85f;
+        if (cfg.difficulty == 2 && D.team != cfg.user_team) tau *= 0.85f;   // CPU defenders only, as in pass reads
         float k = rg_min(1.0f, dt / rg_max(0.05f, tau));
         D.seen_v = D.seen_v + (R.v - D.seen_v) * k;
         // trail with inside leverage and a cushion that closes as the route develops

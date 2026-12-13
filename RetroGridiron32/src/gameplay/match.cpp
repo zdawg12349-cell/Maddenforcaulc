@@ -1009,9 +1009,12 @@ void Match::snap() {
         if (f.pid < 0) continue;
         f.st = S_NORMAL;
         f.react = 0.12f + (1.0f - A(f, AT_AWR) / 100.0f) * 0.55f;
-        if (cfg.difficulty == 2 && !is_offense(i)) f.react *= 0.8f;
-        if (cfg.difficulty == 0 && !is_offense(i) && !user_on_offense) f.react *= 1.0f;
-        if (cfg.difficulty == 0 && !is_offense(i) && user_on_offense) f.react *= 1.35f;
+        // difficulty only changes the CPU's defenders: HARD reads the snap sooner,
+        // EASY is slower to react to a user offense. The user's own defense is unchanged.
+        if (!is_offense(i) && f.team != cfg.user_team) {
+            if (cfg.difficulty == 2) f.react *= 0.8f;
+            else if (cfg.difficulty == 0 && user_on_offense) f.react *= 1.35f;
+        }
         f.seen_v = Vec2(0, 0);
         f.eng = -1;
         f.shed = 0;

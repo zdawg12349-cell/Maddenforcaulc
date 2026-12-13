@@ -229,10 +229,10 @@ The release program (`make release`, `nspire-g++ -O2`) has these sizes:
 
 | Section | Bytes |
 |---|---|
-| text (code and constant data) | 436,580 |
+| text (code and constant data) | 436,824 |
 | data | 38,188 |
 | bss | 75,760 |
-| `dist/RetroGridiron32.tns` | 489,732 |
+| `dist/RetroGridiron32.tns` | 489,976 |
 
 ## Emulated ARM runs
 

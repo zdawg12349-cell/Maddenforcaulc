@@ -1174,4 +1174,35 @@ TEST(a_user_defender_across_the_line_before_the_snap) {
     }
 }
 
+// Difficulty changes only the CPU's defenders: on HARD they react to the snap
+// sooner, on EASY they are slower against a user offense. A user's own defense
+// reacts the same at every level.
+TEST(difficulty_changes_only_the_cpu_defense_reactions) {
+    static Match m;
+    for (int side = 0; side < 2; side++) {           // 0: user offense, 1: user defense
+        static float react[3][NFP];
+        for (int d = 0; d < 3; d++) {
+            CHECK(user_at_the_line(m, side, 90));   // same seed: the same snap each time
+            CHECK_EQ(m.user_on_offense, side == 0);
+            m.cfg.difficulty = d;
+            m.snap();
+            for (int i = DEF0; i < NFP; i++) react[d][i] = m.fp[i].react;
+        }
+        int checked = 0;
+        for (int i = DEF0; i < NFP; i++) {
+            if (m.fp[i].pid < 0) continue;
+            CHECK(react[1][i] > 0.1f);
+            if (side == 0) {
+                CHECK_NEAR(react[2][i], react[1][i] * 0.8f, 1e-5);
+                CHECK_NEAR(react[0][i], react[1][i] * 1.35f, 1e-5);
+            } else {
+                CHECK_NEAR(react[2][i], react[1][i], 1e-6);
+                CHECK_NEAR(react[0][i], react[1][i], 1e-6);
+            }
+            checked++;
+        }
+        CHECK_EQ(checked, 11);
+    }
+}
+
 RG_TEST_MAIN("football_rules_tests")

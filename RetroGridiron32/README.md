@@ -136,11 +136,11 @@ Building on a Chromebook, and setting up the SDK, are covered in
 
 ## Tests
 
-`make test` runs eight C++ suites (140 tests) and the asset converter's
+`make test` runs eight C++ suites (141 tests) and the asset converter's
 tests:
 
 ```
-football_rules_tests      47 tests   1059 checks  ok
+football_rules_tests      48 tests   1139 checks  ok
 franchise_tests           16 tests  47244 checks  ok
 passing_tests             11 tests    128 checks  ok
 physics_tests             16 tests  14279 checks  ok

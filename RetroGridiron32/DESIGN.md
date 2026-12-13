@@ -32,14 +32,14 @@ include headers.
 | `src/main.cpp` | 88 | Entry point and main loop |
 | `src/platform/` | 656 | Screen buffers, 2D drawing and the bitmap font; key input; timer; file paths; free-heap probe. `nspire_platform.cpp` is the only file that touches Ndless or the hardware. |
 | `src/engine/` | 790 | 16.16 fixed-point maths; camera and camera rig; scanline rasteriser with a 16-bit depth buffer; 3D front end (clipping, culling, lighting, boxes, ground pass) |
-| `src/entities/` | 744 | Articulated player and referee models; the stadium, field markings and crowd |
+| `src/entities/` | 746 | Articulated player and referee models; the stadium, field markings and crowd |
 | `src/animation/` | 653 | 11-bone poses, blending and 75 procedural or key-posed animations |
 | `src/teams/` | 1,196 | The 32 teams, uniforms and emblems; players, ratings and the league; offensive and defensive playbooks and routes |
-| `src/gameplay/` | 6,885 | Rules engine, penalty catalogue, ball flight, passing and catching models, tackling model, the match (AI, special teams, presentation) and the statistical game simulator |
+| `src/gameplay/` | 6,888 | Rules engine, penalty catalogue, ball flight, passing and catching models, tackling model, the match (AI, special teams, presentation) and the statistical game simulator |
 | `src/system/` | 1,715 | Franchise mode, the save system and settings |
-| `src/interface/` | 3,757 | Screen state machine, in-game runner and pause menu, HUD, play calling, front-end menus, franchise screens |
-| `tests/` | 3,922 | Eight C++ test suites (140 tests) and the fixture they share |
-| `tools/` | 1,017 | `tour.cpp` (end-to-end run of every screen) and `asset_converter.py` |
+| `src/interface/` | 3,761 | Screen state machine, in-game runner and pause menu, HUD, play calling, front-end menus, franchise screens |
+| `tests/` | 3,953 | Eight C++ test suites (141 tests) and the fixture they share |
+| `tools/` | 1,024 | `tour.cpp` (end-to-end run of every screen) and `asset_converter.py` |
 
 Dependencies run downwards:
 
@@ -413,7 +413,8 @@ Every player has a job for the play:
 **Difficulty (Easy / Normal / Hard)** changes:
 
 - CPU play calling;
-- defenders' reaction times;
+- the CPU's defenders' reaction and coverage times (the user's own
+  defenders react and cover the same at every level);
 - catch and tackle bias;
 - QB accuracy scale;
 - how often man coverage is pressed;
