@@ -711,5 +711,5 @@ Other checks:
   - the PC uses SSE floating point, while the ARM build uses software
     floating point that rounds differently;
   - for example, the tour's games run to slightly different lengths: 16,100
-    frames on the PC, and a different count under ARM emulation;
+    frames on the PC and 16,556 under ARM emulation;
   - every test passes on both.
